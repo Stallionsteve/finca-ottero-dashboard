@@ -1194,3 +1194,9 @@ button.bulb { -webkit-touch-callout: none; user-select: none; }
   .qbtn b { font-size: 16px; } .qbtn span { font-size: 13px; }
 }
 .mini-player .mini-main { background: var(--sand); color: #0b1030; } .mini-player .mini-main.paused { background: var(--coral, #ff7a59); color: #fff; }
+/* 28 Nov (owner): air con buttons show what was last set: heat orange, cool light blue, auto turquoise, off grey */
+.seg-btn.m-heat[aria-pressed="true"] { border-color: var(--sunset); color: var(--sunset) !important; background: color-mix(in srgb, var(--sunset) 18%, transparent); box-shadow: 0 0 14px -4px var(--sunset); }
+.seg-btn.m-cool[aria-pressed="true"] { border-color: #6cc8ff; color: #6cc8ff !important; background: rgba(108, 200, 255, .16); box-shadow: 0 0 14px -4px #6cc8ff; }
+.seg-btn.m-auto[aria-pressed="true"], .seg-btn.m-on[aria-pressed="true"] { border-color: var(--turq); color: var(--turq); background: rgba(46, 230, 214, .14); }
+.seg-btn.m-off[aria-pressed="true"] { border-color: var(--muted); color: var(--sand); background: rgba(255, 255, 255, .08); }
+.ac-last { margin: 2px 0 8px; }

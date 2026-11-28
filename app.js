@@ -931,10 +931,16 @@
   }
   function acPower(u) { return u.power ? num(u.power) : null; }
   function alexaCard(u) {
-    const t = mem.get("ac." + u.id + ".t", 22), last = mem.get("ac." + u.id + ".last", null);
+    const lastSetT = +((st("sensor.finca_ac_" + u.id) || { attributes: {} }).attributes.temp) || 22;
+    const t = mem.get("ac." + u.id + ".t", lastSetT), last = mem.get("ac." + u.id + ".last", null);
     const w = acPower(u), pk = AC_PEAK[u.id] ? num(AC_PEAK[u.id]) : null;
     const running = (w !== null && w >= 300) || (pk !== null && pk >= 300);
     const auto = st((C.climateAuto || {}).flags ? C.climateAuto.flags[u.id] : "");
+    // 28 Nov (owner): the last settings sent to the unit (remembered by Home Assistant; the unit itself can't report back)
+    const S = st("sensor.finca_ac_" + u.id) || (store.mode === "demo" ? { state: "on", attributes: { mode: "heat", fan: "auto", temp: 23, at: new Date(Date.now() - 6e5).toISOString() } } : null);
+    const L = S ? S.attributes : {}, lp = S && ["on", "off"].includes(S.state) ? S.state : null;
+    const pr = b => `aria-pressed="${!!b}"`, cap = x => x ? x[0].toUpperCase() + x.slice(1) : "";
+    const lastTxt = S && (L.mode || L.temp || L.fan || lp) ? [lp ? (lp === "on" ? "On" : "Off") : "", L.mode ? cap(L.mode) : "", L.temp ? L.temp + " °C" : "", L.fan ? "fan " + L.fan : ""].filter(Boolean).join(" · ") + (L.at ? ` (sent ${ago(L.at)})` : "") : "";
     return `<article class="card ${running ? "is-on" : ""}" style="--tint:var(--sunset)">
       <div class="card-head">
         <span class="ico" style="${running ? "--tint:var(--sunset)" : ""}">${icon(running ? "heater" : "snow")}</span>
@@ -943,18 +949,19 @@
         <span class="pill ${running ? "hot" : ""}">${running ? "Running" : "Off"}</span>
       </div>
       <div class="seg-row" style="margin-top:0">
-        <button class="seg-btn" data-acquick="${u.id}" data-mode="heat" style="color:var(--sunset)">${icon("heater").replace("<svg", '<svg style="width:18px;height:18px;vertical-align:-3px"')} Heat 23°</button>
-        <button class="seg-btn" data-acquick="${u.id}" data-mode="cool" style="color:var(--turq)">${icon("snow").replace("<svg", '<svg style="width:18px;height:18px;vertical-align:-3px"')} Cool 23°</button>
+        <button class="seg-btn m-heat" ${pr(lp === "on" && L.mode === "heat" && +L.temp === 23)} data-acquick="${u.id}" data-mode="heat" style="color:var(--sunset)">${icon("heater").replace("<svg", '<svg style="width:18px;height:18px;vertical-align:-3px"')} Heat 23°</button>
+        <button class="seg-btn m-cool" ${pr(lp === "on" && L.mode === "cool" && +L.temp === 23)} data-acquick="${u.id}" data-mode="cool" style="color:var(--turq)">${icon("snow").replace("<svg", '<svg style="width:18px;height:18px;vertical-align:-3px"')} Cool 23°</button>
       </div>
-      <div class="seg-row" style="margin-top:0"><button class="seg-btn" data-ac="${u.id}" data-cmd="on">${icon("power").replace("<svg", '<svg style="width:18px;height:18px;vertical-align:-3px"')} On</button><button class="seg-btn" data-ac="${u.id}" data-cmd="off">Off</button></div>
+      ${lastTxt ? `<p class="row-sub ac-last">Last set: ${esc(lastTxt)}</p>` : ""}
+      <div class="seg-row" style="margin-top:0"><button class="seg-btn m-on" ${pr(lp === "on")} data-ac="${u.id}" data-cmd="on">${icon("power").replace("<svg", '<svg style="width:18px;height:18px;vertical-align:-3px"')} On</button><button class="seg-btn m-off" ${pr(lp === "off")} data-ac="${u.id}" data-cmd="off">Off</button></div>
       <div class="stepper">
         <button data-acstep="${u.id}" data-delta="-1" aria-label="Lower">−</button>
         <span class="temp">${t}<small>°C</small></span>
         <button data-acstep="${u.id}" data-delta="1" aria-label="Raise">+</button>
         <button class="btn btn-sm" style="width:auto;height:auto" data-ac="${u.id}" data-cmd="temp" data-val="${t}">Set</button>
       </div>
-      <div class="seg-row">${["cool", "heat", "auto"].map(m => `<button class="seg-btn" data-ac="${u.id}" data-cmd="mode" data-val="${m}">${m}</button>`).join("")}</div>
-      <div class="seg-row">${["low", "medium", "high", "auto"].map(m => `<button class="seg-btn" data-ac="${u.id}" data-cmd="fan" data-val="${m}">Fan ${m}</button>`).join("")}</div>
+      <div class="seg-row">${["cool", "heat", "auto"].map(m => `<button class="seg-btn m-${m}" ${pr(L.mode === m)} data-ac="${u.id}" data-cmd="mode" data-val="${m}">${cap(m)}</button>`).join("")}</div>
+      <div class="seg-row">${["low", "medium", "high", "auto"].map(m => `<button class="seg-btn" ${pr(L.fan === m)} data-ac="${u.id}" data-cmd="fan" data-val="${m}">Fan ${m}</button>`).join("")}</div>
       <details class="how"><summary>${last ? "Last command and how it works" : "How it works"}</summary><p class="note">${icon("alexa")}<span>${last ? `Last sent ${ago(last.at)}: “${esc(last.phrase)}”. ` : ""}Commands go through Alexa; Home Assistant confirms each one from the unit's power use and retries through another speaker if needed.</span></p></details>
     </article>`;
   }
