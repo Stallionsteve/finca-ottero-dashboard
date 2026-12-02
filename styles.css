@@ -1200,3 +1200,28 @@ button.bulb { -webkit-touch-callout: none; user-select: none; }
 .seg-btn.m-auto[aria-pressed="true"], .seg-btn.m-on[aria-pressed="true"] { border-color: var(--turq); color: var(--turq); background: rgba(46, 230, 214, .14); }
 .seg-btn.m-off[aria-pressed="true"] { border-color: var(--muted); color: var(--sand); background: rgba(255, 255, 255, .08); }
 .ac-last { margin: 2px 0 8px; }
+
+/* 2 Dec (owner): "tidy the lighting page, it's a bit messy with sizes" */
+/* Room cards in tidy rows, left to right, each its own height (small cards aren't stretched) */
+@media (min-width: 700px) {
+  .lighting-view .grid.g-2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; align-items: start; column-width: auto; }
+  .lighting-view .grid.g-2 > .card { margin: 0; }
+}
+/* Scenes in one scrolling row of equal tiles, so a room with 9 scenes isn't three times taller than its neighbours */
+.lighting-view .scenes { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; position: relative; padding-top: 20px; margin-top: 12px; gap: 8px;
+  scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 88%, transparent); }
+.lighting-view .scenes::-webkit-scrollbar { display: none; }
+.lighting-view .scenes-label { position: absolute; top: 0; left: 0; }
+.lighting-view .scene-tile { flex: none; width: 92px; scroll-snap-align: start; }
+.lighting-view .scene-tile .sw { height: 40px; }
+/* Light chips: one size */
+.lighting-view .bulbs { gap: 6px; margin-top: 12px; }
+.lighting-view button.bulb { min-height: 32px; padding: 4px 11px; font-size: 12.5px; border-radius: 999px; }
+/* Sub-rows (Bar / Side bar) a touch tighter */
+.lighting-view .card .card .bri, .lighting-view .sub-row .bri { margin-top: 6px; }
+/* Motion sensors folded away under their heading */
+.sensors-fold > summary { list-style: none; cursor: pointer; }
+.sensors-fold > summary::-webkit-details-marker { display: none; }
+.sensors-fold .section small::after { content: "›"; margin-left: 8px; display: inline-block; font-size: 14px; transition: transform .2s; }
+.sensors-fold[open] .section small::after { transform: rotate(90deg); }
+.sensors-fold .section small { font-size: 11px; letter-spacing: .08em; color: var(--muted); margin-left: 6px; }

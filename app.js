@@ -905,12 +905,12 @@
           ${ok(s) ? sw(s.entity_id, s.state === "on", swName(s), "sunset") : '<span class="pill warn">Offline</span>'}</div>`).join("")}
       </div>` : ""}
       ${outdoor.length ? `<h2 class="section">Outdoor</h2><div class="grid g-2">${outdoor.map(areaCard).join("")}</div>` : ""}
-      ${sensors.length ? `<h2 class="section">Hue motion sensors</h2><div class="card sensors-card">
+      ${sensors.length ? `<details class="sensors-fold"><summary><h2 class="section">Hue motion sensors <small>${sensors.length}${sensors.some(x => !ok(x)) ? " · check batteries" : ""}</small></h2></summary><div class="card sensors-card">
         ${sensors.map(s => { const bat = batteryOf(s), dead = !ok(s), low = bat !== null && bat <= 20;
           return `<div class="row ${dead ? "warn-row" : ""}"><span class="ico">${icon("sensor")}</span>
           <div class="row-body"><div class="row-title">${esc(sensorName(s))}</div><div class="row-sub">${dead ? "Not reporting · check its battery" : s.state === "on" ? "Motion now" : "Last motion " + ago(s.last_changed)}${areaOf(s.entity_id) ? " · " + esc(areaOf(s.entity_id)) : ""}</div></div>
           ${bat !== null ? `<span class="pill ${low ? "warn" : "ok"}">${bat}%</span>` : dead ? '<span class="pill warn">Offline</span>' : ""}</div>`; }).join("")}
-      </div>` : ""}
+      </div></details>` : ""}
       <p class="row-sub hint">Tip: press and hold a single light for its own brightness and colour; press and hold a "Lit now" room to switch it off.</p>
     </section>`;
   }
