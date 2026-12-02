@@ -3069,10 +3069,10 @@
     store.conn.sendMessagePromise({ type: "fire_event", event_type: "finca_tablet_touch", event_data: {} }).catch(() => {});
   }, { capture: true, passive: true });
   // 2 Dec (owner): the wall tablet goes back to the Home page by itself when nobody has touched it or talked to Jarvis for
-  // 2 minutes (open pop-ups, the More menu and Jarvis's text are closed too). Never while Jarvis is listening or speaking.
+  // 1 minute (open pop-ups, the More menu and Jarvis's text are closed too). Never while Jarvis is listening or speaking.
   // Phones and the iPad are left alone. (?idlehome=SECONDS forces it on, for testing.)
   const idleQ = +(new URLSearchParams(location.search).get("idlehome") || 0);
-  const IDLE_HOME_MS = idleQ ? idleQ * 1000 : 120000;
+  const IDLE_HOME_MS = idleQ ? idleQ * 1000 : 60000;   // 1 minute (owner, 2 Dec)
   let lastUse = Date.now();
   const used = () => { lastUse = Date.now(); };
   if (isWallTablet || idleQ) {
