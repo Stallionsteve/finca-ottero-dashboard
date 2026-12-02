@@ -3068,6 +3068,28 @@
     lastTouchPing = Date.now();
     store.conn.sendMessagePromise({ type: "fire_event", event_type: "finca_tablet_touch", event_data: {} }).catch(() => {});
   }, { capture: true, passive: true });
+  // 2 Dec (owner): the wall tablet goes back to the Home page by itself when nobody has touched it or talked to Jarvis for
+  // 2 minutes (open pop-ups, the More menu and Jarvis's text are closed too). Never while Jarvis is listening or speaking.
+  // Phones and the iPad are left alone. (?idlehome=SECONDS forces it on, for testing.)
+  const idleQ = +(new URLSearchParams(location.search).get("idlehome") || 0);
+  const IDLE_HOME_MS = idleQ ? idleQ * 1000 : 120000;
+  let lastUse = Date.now();
+  const used = () => { lastUse = Date.now(); };
+  if (isWallTablet || idleQ) {
+    ["pointerdown", "keydown", "wheel", "touchmove"].forEach(t => document.addEventListener(t, used, { capture: true, passive: true }));
+    setInterval(() => {
+      const busy = !!J.listening || (J.audio && !J.audio.paused && !J.audio.ended) || (hud.on && hud.el && /speaking|thinking|listening|followup/.test(hud.el.dataset.state || ""));
+      if (busy) { used(); return; }
+      if (Date.now() - lastUse < IDLE_HOME_MS) return;
+      const away = current() !== "home" || location.hash === "#jarvis" || hud.on || ($("#layer") && $("#layer").innerHTML) || ($("#more-panel") && $("#more-panel").classList.contains("open")) || scrollY > 40;
+      if (!away) return;
+      try { if (hud.on) hud.close(0); } catch { /* fine */ }
+      try { closeLayer(); } catch { /* fine */ }
+      try { if ($("#more-panel") && $("#more-panel").classList.contains("open")) closeMore(); } catch { /* fine */ }
+      if (location.hash !== "#home") location.hash = "#home"; else render(true);
+      scrollTo({ top: 0, behavior: "smooth" }); used();
+    }, 5000);
+  }
   function tick() { const d = new Date(); $("#clock").textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`; }
   const np = { drag: false };
   document.addEventListener("pointerdown", ev => { if (ev.target.id === "np-seek") np.drag = true; });
