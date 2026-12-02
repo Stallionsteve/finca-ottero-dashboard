@@ -170,7 +170,11 @@
   const sirOf = () => /^holl/i.test(((store.me || {}).name || "").trim()) ? "ma'am" : "sir";
   const num = id => { const s = st(id); if (!ok(s)) return null; const v = parseFloat(s.state); return Number.isFinite(v) ? v : null; };
   const isHidden = s => C.hide.some(r => r.test(s.entity_id) || r.test(nm(s)));
-  const all = dom => Object.values(store.states).filter(s => domainOf(s.entity_id) === dom && !isHidden(s));
+  // 2 Dec (owner): the kitchen lights also exist locally (Tuya Local); while the old cloud (Tuya) copies are still there,
+  // only the local ones are shown, so each bulb appears once.
+  const cloudTwin = s => domainOf(s.entity_id) === "light" && (store.ents[s.entity_id] || {}).platform === "tuya"
+    && Object.values(store.ents).some(e => e.platform === "tuya_local" && /^light\./.test(e.entity_id));
+  const all = dom => Object.values(store.states).filter(s => domainOf(s.entity_id) === dom && !isHidden(s) && !cloudTwin(s));
   const areaOf = id => {
     const e = store.ents[id]; if (!e) return "";
     const aid = e.area_id || (store.devices[e.device_id] || {}).area_id;
