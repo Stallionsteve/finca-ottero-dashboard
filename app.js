@@ -291,7 +291,6 @@
     { id: "devices", label: "Devices", icon: "plus", rail: true },
     { id: "health", label: "Checks", icon: "battery", rail: true },
     { id: "otters", label: "Find My Otter", icon: "pin", rail: true },
-    { id: "portfolio", label: "Portfolio", icon: "chart", rail: true, extra: true },
     { id: "jarvis", label: "Jarvis", icon: "mic", rail: true }
   ];
   function renderNav(cur) {
@@ -1851,25 +1850,8 @@
     });
   }
   document.addEventListener("click", ev => { const b = ev.target.closest("[data-otter]"); if (!b || !fm.map) return; const o = otters().find(x => x.id === b.dataset.otter); if (o) fm.map.setView([o.lat, o.lon], 16); });
-  // ---------- Portfolio Intelligence (16 Nov): separate module, loaded only when opened; the rest of the app never depends on it ----------
-  let piLoading = null, piApproved = "";
-  function loadPI() {
-    if (window.FincaPI) return Promise.resolve();
-    if (piLoading) return piLoading;
-    window.FincaAPI = { store, icon, esc, toast, svc, mem, sheet, closeLayer, ask: q => { try { openJarvis(); } catch { /* fine */ } setTimeout(() => ask(q), 300); } };
-    const v = (window.FINCA_VERSION || "").split(" ")[0] || Date.now();
-    piLoading = new Promise((ok, bad) => {
-      const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "pi.css?v=" + v; document.head.appendChild(css);
-      const js = document.createElement("script"); js.src = "pi.js?v=" + v; js.onload = ok; js.onerror = () => { piLoading = null; bad(); }; document.head.appendChild(js);
-    });
-    return piLoading;
-  }
-  function viewPortfolio() {
-    setTimeout(() => loadPI().then(() => window.FincaPI.mount()).catch(() => { const el = $("#pi-root"); if (el) el.innerHTML = '<p class="empty">Portfolio Intelligence couldn\'t load right now. Everything else in the app is unaffected.</p>'; }), 0);
-    return `<section class="view"><div class="page-head"><div><h1>Portfolio</h1><p>Portfolio Intelligence · demo, paper trading only</p></div></div>
-      <div id="pi-root"><p class="row-sub">Loading…</p></div></section>`;
-  }
-  const VIEWS = { portfolio: viewPortfolio, otters: viewOtters, home: viewHome, lighting: viewLighting, climate: viewClimate, security: viewSecurity, gates: viewGates, energy: viewEnergy, pool: viewPool, media: viewMedia, devices: viewDevices, health: viewHealth };
+  // Portfolio Intelligence moved to its own project on 2 Dec 2026 (owner).
+  const VIEWS = { otters: viewOtters, home: viewHome, lighting: viewLighting, climate: viewClimate, security: viewSecurity, gates: viewGates, energy: viewEnergy, pool: viewPool, media: viewMedia, devices: viewDevices, health: viewHealth };
   const current = () => { const h = location.hash.slice(1); return VIEWS[h] ? h : "home"; };
   let pending = false;
   let lastHtml = "", lastView = "";
@@ -2228,7 +2210,7 @@
     p.innerHTML = `<div class="more-grid">${NAV.filter(n => n.rail && !n.extra).map(n => `<a href="#${n.id}" data-action="close-more" ${n.id === cur ? 'aria-current="page"' : ""}>${icon(n.icon)}<span>${n.label}</span></a>`).join("")}
         <a href="#more" data-action="share-app">${icon("share")}<span>Share app</span></a></div>
       <div class="more-extras"><span>Extras</span></div>
-      <div class="more-grid"><a href="#portfolio" data-action="close-more" ${cur === "portfolio" ? 'aria-current="page"' : ""}>${icon("chart")}<span>Portfolio</span></a>
+      <div class="more-grid">
         <a href="#more" data-action="sfx-toggle">${icon("music")}<span data-sfx-label>${sfx.on ? "Sounds on" : "Sounds off"}</span></a></div>`;
     requestAnimationFrame(() => p.classList.add("open")); document.body.classList.add("more-open");
     const ml = document.querySelector(".more-link"); if (ml) ml.setAttribute("aria-expanded", "true");
@@ -2343,7 +2325,7 @@
     [/\b(gate|driveway)\b/, "gates"], [/\b(climate|heating|air con|aircon|air conditioning|temperatures?)\b/, "climate"],
     [/\b(energy|solar|batter(y|ies)|grid|power)\b/, "energy"], [/\b(lights?|lighting)\b/, "lighting"],
     [/\b(what's playing|what is playing|speakers|this song)\b/, "media"], [/\b(pool|jacuzzi)\b/, "pool"],
-    [/\b(portfolio|investments?|stocks?|shares)\b/, "portfolio"], [/\b(where is everyone|where's everyone|who's home|who is home|map)\b/, "otters"],
+[/\b(where is everyone|where's everyone|who's home|who is home|map)\b/, "otters"],
     [/\b(problems|issues|low batter|checks|maintenance)\b/, "health"]];
   function pageFromQuestion(text) {
     const t = String(text || "").toLowerCase(); if (!t || J.pageSub !== false) return;
@@ -3057,9 +3039,7 @@
       if (d.sheet === "weather") setTimeout(() => { wx.sheet = true; sheet(weatherCard(true) || '<p>Loading the forecast…</p>', true); }, 350);
     }, { type: "subscribe_events", event_type: "finca_show_page" }).then(() => { J.pageSub = true; }).catch(() => { J.pageSub = false; });
     H.subscribeEntities(conn, ents2 => { store.states = ents2; scheduleRender(); try { tabletRelay(); } catch { /* never block updates */ }
-      // 27 Nov (owner): a portfolio suggestion approved with Face ID on the iPhone is carried out by the app (which holds the portfolio)
-      try { const dv = (ents2["input_text.finca_portfolio_decision"] || {}).state || "";
-        if (/\|approved$/.test(dv) && dv !== piApproved) { piApproved = dv; loadPI().then(() => window.FincaPI.executeApproved && window.FincaPI.executeApproved()).catch(() => { piApproved = ""; }); } } catch { /* never block updates */ } if (!booted) { booted = true; if (location.hash !== "#talk" && !hud.on) setTimeout(jarvisBoot, 400); } });
+      if (!booted) { booted = true; if (location.hash !== "#talk" && !hud.on) setTimeout(jarvisBoot, 400); } });
   }
 
   // "System at work" background layer (15 Nov): drawn once, animated by CSS only (cheap for the phone).
