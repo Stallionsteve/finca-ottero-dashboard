@@ -2608,7 +2608,10 @@
       return;
     }
     if (d.scene) { svc("scene", "turn_on", {}, { entity_id: d.scene }).catch(() => {}); return; }
-    if (d.area) { const ids = d.area.split(","); const on = t.getAttribute("aria-checked") === "true"; svcEach("light", on ? "turn_off" : "turn_on", {}, ids, d.room || ""); return; }
+    // 2 Dec (owner): the games room switch always turns its lights on in warm white (colours and scenes are set separately)
+    if (d.area) { const ids = d.area.split(","); const on = t.getAttribute("aria-checked") === "true";
+      const warm = !on && /^games room$/i.test(d.room || "") ? { color_temp_kelvin: 2700, brightness_pct: 80 } : {};
+      svcEach("light", on ? "turn_off" : "turn_on", warm, ids, d.room || ""); return; }
     if (d.temp) { const s = st(d.temp); svc("climate", "set_temperature", { temperature: Math.round((s.attributes.temperature + parseFloat(d.delta)) * 10) / 10 }, { entity_id: d.temp }); return; }
     if (d.hvac) { svc("climate", "set_hvac_mode", { hvac_mode: d.mode }, { entity_id: d.hvac }); return; }
     if (d.fan) { svc("climate", "set_fan_mode", { fan_mode: d.mode }, { entity_id: d.fan }); return; }
