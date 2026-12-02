@@ -370,15 +370,12 @@
     return "";
   }
   function quickCard() {
-    const u = mem.get(USE_KEY, {}), now = Date.now();
-    const score = k => u[k] ? u[k].s * Math.pow(0.5, (now - u[k].t) / (14 * 864e5)) : 0;
-    const defaults = ["area:Living Room", "toggle:switch.finca_party_mode", "area:Kitchen", "ac:living:heat"];
-    // 25 Nov (owner): Kitchen lights and the desk light always first (same big room, used most), then the most used.
-    const pinned = ["area:Kitchen", ...(st("light.color_light_1") ? ["toggle:light.color_light_1"] : [])];
-    const keys = [...new Set([...pinned, ...Object.keys(u).filter(k => score(k) >= 0.5).sort((x, y) => score(y) - score(x)), ...defaults])];
-    const btns = []; for (const k of keys) { const h = quickButton(k); if (h) btns.push(h); if (btns.length === 4) break; }
-    return btns.length ? `<div class="quick" aria-label="Most used">${btns.join("")}</div>` : "";
+    // 2 Dec (owner): always these four, the lights used most from where the wall tablet is (no "most used" reshuffling)
+    const keys = ["area:Kitchen", "toggle:light.color_light_1", "area:Games Room", "area:Living Room"];
+    const btns = keys.map(quickButton).filter(Boolean);
+    return btns.length ? `<div class="quick" aria-label="Main lights">${btns.join("")}</div>` : "";
   }
+
 
 
   // ---- 14 Nov extras: 5-day weather with wind, solar forecast + savings, holiday mode, good morning / goodnight ----
