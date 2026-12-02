@@ -174,7 +174,13 @@
   const areaOf = id => {
     const e = store.ents[id]; if (!e) return "";
     const aid = e.area_id || (store.devices[e.device_id] || {}).area_id;
-    return (store.areas[aid] || {}).name || "";
+    const name = (store.areas[aid] || {}).name || "";
+    if (name || !/^light\./.test(id)) return name;
+    // 2 Dec (owner): a light with no room in Home Assistant takes the room of the Hue room it belongs to (the new games room lamp)
+    const g = Object.values(store.states || {}).find(x => /^light\./.test(x.entity_id) && x.entity_id !== id && Array.isArray(x.attributes.entity_id) && x.attributes.entity_id.includes(id));
+    if (!g) return "";
+    const ge = store.ents[g.entity_id] || {}, gid = ge.area_id || (store.devices[ge.device_id] || {}).area_id;
+    return (store.areas[gid] || {}).name || "";
   };
   const platformOf = id => (store.ents[id] || {}).platform || "";
   function find(key) {
