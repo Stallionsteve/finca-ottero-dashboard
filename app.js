@@ -3092,9 +3092,17 @@
   const used = () => { lastUse = Date.now(); };
   if (isWallTablet || idleQ) {
     ["pointerdown", "keydown", "wheel", "touchmove"].forEach(t => document.addEventListener(t, used, { capture: true, passive: true }));
+    // 3 Dec (owner): after "Goodnight" the reply stayed up all night. Only real speech counts as busy now (not the silent
+    // sound that unlocks audio, which some tablets never finish), and anything "busy" for over 3 minutes is treated as stuck.
+    let busySince = 0;
+    const isBusy = () => {
+      const b = !!J.listening || speaking() || (hud.on && hud.el && /speaking|thinking|listening|followup/.test(hud.el.dataset.state || ""));
+      if (!b) { busySince = 0; return false; }
+      if (!busySince) busySince = Date.now();
+      return Date.now() - busySince < 3 * 60000;
+    };
     setInterval(() => {
-      const busy = !!J.listening || (J.audio && !J.audio.paused && !J.audio.ended) || (hud.on && hud.el && /speaking|thinking|listening|followup/.test(hud.el.dataset.state || ""));
-      if (busy) { used(); return; }
+      if (isBusy()) { used(); return; }
       if (Date.now() - lastUse < IDLE_HOME_MS) return;
       const away = current() !== "home" || location.hash === "#jarvis" || hud.on || ($("#layer") && $("#layer").innerHTML) || ($("#more-panel") && $("#more-panel").classList.contains("open")) || scrollY > 40;
       if (!away) return;
@@ -3104,6 +3112,16 @@
       if (location.hash !== "#home") location.hash = "#home"; else render(true);
       scrollTo({ top: 0, behavior: "smooth" }); used();
     }, 5000);
+    // 3 Dec (owner): the wall tablet never reloads, so it kept running an old copy of the app. Every 5 minutes it checks
+    // the version installed in Home Assistant and, if there's a newer one, reloads itself while nobody is using it.
+    const myVer = (String(window.FINCA_VERSION || "").match(/^([0-9a-f]{7}) \(home\)$/) || [])[1];
+    if (myVer) setInterval(() => {
+      if (isBusy() || Date.now() - lastUse < IDLE_HOME_MS) return;
+      fetch("version.txt?t=" + Date.now(), { cache: "no-store" }).then(r => (r.ok ? r.text() : "")).then(v => {
+        v = (v || "").trim();
+        if (/^[0-9a-f]{7,40}$/.test(v) && v.slice(0, 7) !== myVer && !isBusy() && Date.now() - lastUse >= IDLE_HOME_MS) location.reload();
+      }).catch(() => {});
+    }, 5 * 60000);
   }
   function tick() { const d = new Date(); $("#clock").textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`; }
   const np = { drag: false };
