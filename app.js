@@ -2305,6 +2305,9 @@
   document.addEventListener("visibilitychange", () => { if (document.hidden) releaseAll(); else if (speaking()) keepAwake(true); });
   window.addEventListener("pagehide", releaseAll);
   async function deliver(speech, ttsUrl) {
+    // 3 Dec (owner): a command answered with a deliberately empty reply (party mode) just happens, with no words
+    if (speech === "" && J.intentDone) { J.intentDone = false; if (hud.on) hud.close(400); return; }
+    J.intentDone = false;
     addMsg("j", speech || "I'm afraid I have no answer for that.");
     const reply = jReply();
     const asks = /\?\s*["”']?\s*$|\?\s+\S{0,20}$|anything else|would you like|shall i|do you want/i.test((speech || "").trim());
@@ -2356,6 +2359,7 @@
     });
   }
   async function ask(text) {
+    J.intentDone = false;
     if (!text.trim()) return;
     primeAudio();
     addMsg("me", text);
@@ -2363,9 +2367,9 @@
     const reply = jReply();
     let speech = "", url = "";
     await runPipeline(pipelineMsg("intent", reply, { text }), ev => {
-      if (ev.type === "intent-end") { const o = ev.data.intent_output; speech = o.response.speech.plain.speech; J.convId = o.conversation_id; }
+      if (ev.type === "intent-end") { const o = ev.data.intent_output; speech = (o.response.speech.plain || {}).speech || ""; J.convId = o.conversation_id; J.intentDone = true; }
       if (ev.type === "tts-end") url = ev.data.tts_output.url;
-      if (ev.type === "error" && !speech) speech = `Something went wrong: ${ev.data.message}`;
+      if (ev.type === "error" && !speech && !J.intentDone) speech = `Something went wrong: ${ev.data.message}`;
     });
     await deliver(speech, url);
   }
@@ -2508,6 +2512,7 @@
       if (up) { sfxTone(c, t, 1180, 1760, 0.09, 0.4); } else { sfxTone(c, t, 1760, 1050, 0.11, 0.35); } } catch { /* sound is optional */ }
   }
   async function listen(followUp = false) {
+    J.intentDone = false;
     if (J.listening) { J.listening.stop(); return; }
     if (nativeAssist()) { closeLayer(); return; }
     primeAudio();
@@ -2572,9 +2577,9 @@
       if (ev.type === "stt-end") { const said = ev.data.stt_output.text || ""; addMsg("me", said); if (hud.on) hud.heard(said);
         // follow-up answered with "no / no thanks / nothing else / that's all…": fold away without another reply
         if (followUp && /^\W*(no+|nope|nah|no thanks?( you)?|no,? (that'?s|i'?m) (all|it|fine|good)|nothing( else)?( thanks?)?|that'?s (all|it|everything|fine)|i'?m (good|fine|ok(ay)?)( thanks?)?|all good|thanks?( you)?( jarvis)?|cheers|no,? thanks?( jarvis)?)\W*$/i.test(said.replace(/[,.!]/g, " ").replace(/\s+/g, " ").trim())) J.dismissed = true; }
-      if (ev.type === "intent-end") { const o = ev.data.intent_output; speech = o.response.speech.plain.speech; J.convId = o.conversation_id; }
+      if (ev.type === "intent-end") { const o = ev.data.intent_output; speech = (o.response.speech.plain || {}).speech || ""; J.convId = o.conversation_id; J.intentDone = true; }
       if (ev.type === "tts-end") url = ev.data.tts_output.url;
-      if (ev.type === "error") { stop(); if (!speech) speech = ev.data.code === "stt-no-text-recognized" ? "Sorry, I didn't catch that." : `Something went wrong: ${ev.data.message}`; }
+      if (ev.type === "error") { stop(); if (!speech && !J.intentDone) speech = ev.data.code === "stt-no-text-recognized" ? "Sorry, I didn't catch that." : `Something went wrong: ${ev.data.message}`; }
     });
     stop(); clearTimeout(quietT);
     if (followUp && (J.followSilent || J.dismissed || !heardSomething || /didn't catch that/i.test(speech))) {
