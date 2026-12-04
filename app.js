@@ -692,8 +692,12 @@
   const hasWhiteTemp = s => (s.attributes.supported_color_modes || []).includes("color_temp");
   // 25 Nov (owner): a light that sits in a room with a Hue room group but isn't part of it (the living room desk light,
   // which the TV's Hue scene doesn't touch) is independent: it gets its own card and the room switch leaves it alone.
+  // 4 Dec (owner): lights in a room that aren't part of its Hue group (the Matter uplighters in the games room) belong to the
+  // room's card and switch; only a Hue light left out of its own Hue room (the old desk light case) gets a card of its own.
+  const outsideGroup = b => b.group ? b.lights.filter(x => !(b.group.attributes.entity_id || []).includes(x.entity_id)) : [];
+  const roomTargets = b => (b.group ? [b.group, ...outsideGroup(b)] : b.lights);
   function independentLight(s) {
-    if (!s || isGroup(s)) return false;
+    if (!s || isGroup(s) || platformOf(s.entity_id) !== "hue") return false;
     const area = areaOf(s.entity_id); if (!area) return false;
     const g = all("light").find(x => isGroup(x) && areaOf(x.entity_id) === area && Array.isArray(x.attributes.entity_id));
     return !!g && !g.attributes.entity_id.includes(s.entity_id);
@@ -765,7 +769,7 @@
     const anyOn = onCount > 0 || (b.group && b.group.state === "on");
     const master = b.group || members.find(s => s.state === "on" && dimmable(s)) || members.find(dimmable);
     const bri = master && master.attributes.brightness ? Math.round(master.attributes.brightness / 2.55) : 0;
-    const ids = (b.group ? [b.group] : members).map(s => s.entity_id).join(",");
+    const ids = (b.group ? roomTargets(b) : members).map(s => s.entity_id).join(",");
     const cols = roomColours(b), g1 = cols[0] ? rgbCss(cols[0]) : "", g2 = cols[1] ? rgbCss(cols[1]) : g1;
     return `<article class="card group ${anyOn ? "is-on" : "is-off"}" id="room-${esc(b.name.replace(/\W+/g, "-").toLowerCase())}" style="${g1 ? `--glow1:${g1};--glow2:${g2};` : ""}">
       <div class="card-head">
@@ -798,11 +802,24 @@
     const sel = st(`select.${g}_${g}_scene`) || all("select").find(x => /_scene$/.test(x.entity_id) && areaOf(x.entity_id) && areaOf(x.entity_id) === areaOf(list[0].id));
     return sel && ok(sel) ? sel.state : "";
   }
+  // 4 Dec (owner): themes for rooms with non-Hue lights (the games room uplighters): they colour every light in the room
+  // together (Home Assistant script finca_room_theme), shown as tiles next to the room's Hue scenes.
+  const ROOM_THEMES = { "Games Room": { area: "games_room", list: [
+    ["sunset", "Sunset", [25, 345, 290, 40]], ["ocean", "Ocean", [195, 215, 180, 235]], ["neon", "Neon arcade", [300, 180, 275, 190]],
+    ["tropical", "Tropical", [130, 50, 170, 30]], ["fire", "Fire", [8, 28, 2, 38]], ["galaxy", "Galaxy", [250, 280, 305, 225]],
+    ["cosy", "Cosy", null], ["bright", "Bright", null]] } };
+  function themeTiles(b) {
+    const T = ROOM_THEMES[b.name]; if (!T) return "";
+    const anyOn = b.lights.some(x => x.state === "on") || (b.group && b.group.state === "on");
+    const [room, cur] = String((st("sensor.finca_room_theme") || {}).state || "").split("|");
+    return T.list.map(([id, name, hs]) => { const bg = hs ? `linear-gradient(135deg, ${hs.map(h => `hsl(${h} 90% 58%)`).join(", ")})` : (id === "cosy" ? "linear-gradient(135deg, #ffb35c, #ff9a3d)" : "linear-gradient(135deg, #ffe2b0, #ffd08a)");
+      return `<button class="scene-chip scene-tile ${anyOn && room === T.area && cur === id ? "is-on" : ""}" data-theme="${esc(T.area + "|" + id)}"><span class="sw" style="background:${bg}" aria-hidden="true"></span><span class="sn">${esc(name)}</span></button>`; }).join("");
+  }
   function sceneChips(b) {
-    const list = roomScenes(b.name); if (!list.length) return "";
+    const list = roomScenes(b.name), themes = themeTiles(b); if (!list.length && !themes) return "";
     const members = b.lights.length ? b.lights : (b.group ? [b.group] : []);
-    const cur = activeScene(list, members.some(x => x.state === "on") || (b.group && b.group.state === "on"));
-    return `<div class="scenes" role="group" aria-label="${esc(b.name)} scenes"><span class="scenes-label">Scenes</span>${list.map(x => { const pal = scenePal(x.name);
+    const cur = list.length ? activeScene(list, members.some(x => x.state === "on") || (b.group && b.group.state === "on")) : "";
+    return `<div class="scenes" role="group" aria-label="${esc(b.name)} scenes"><span class="scenes-label">${themes ? "Themes" : "Scenes"}</span>${themes}${list.map(x => { const pal = scenePal(x.name);
       return `<button class="scene-chip scene-tile ${x.name === cur ? "is-on" : ""}" data-scene="${esc(x.id)}"><span class="sw" style="background:linear-gradient(135deg, ${pal.join(", ")})" aria-hidden="true">${x.dyn ? "<i>✦</i>" : ""}</span><span class="sn">${esc(x.name)}</span></button>`; }).join("")}</div>`;
   }
   function swatchOf(s) {
@@ -819,7 +836,7 @@
     const b = lightAreas().find(x => x.name === areaName); if (!b) return;
     const one = onlyId ? st(onlyId) : null;
     const lights = b.lights.filter(x => ok(x) && (hasColour(x) || hasWhiteTemp(x)));
-    const all = (b.group ? [b.group] : lights);
+    const all = (b.group ? [b.group, ...outsideGroup(b).filter(x => lights.includes(x))] : lights);
     const anyColour = one ? hasColour(one) : [...all, ...lights].some(hasColour), anyTemp = one ? hasWhiteTemp(one) : [...all, ...lights].some(hasWhiteTemp);
     const ref = one || b.group || lights[0];
     const kMin = Math.max(2000, ...[...all, ...lights].map(x => x.attributes.min_color_temp_kelvin || 2000));
@@ -875,7 +892,7 @@
     const lightsOn = realLights().filter(s => s.state === "on").length;
     const lit = areas.filter(b => (b.lights.length ? b.lights : [b.group]).some(x => x && x.state === "on"));
     const cardId = b => "room-" + b.name.replace(/\W+/g, "-").toLowerCase();
-    const idsOf = b => (b.group ? [b.group] : b.lights).map(x => x.entity_id).join(",");
+    const idsOf = b => roomTargets(b).map(x => x.entity_id).join(",");
     const mode = (id, ic, label, onLabel) => { const m = st(id); if (!m) return ""; const on = m.state === "on";
       return `<button class="mode-btn ${on ? "is-on" : ""}" data-toggle="${id}" aria-pressed="${on}">${icon(ic)}<span>${on ? onLabel : label}</span></button>`; };
     const indoor = areas.filter(b => !OUTDOOR.test(b.name)), outdoor = areas.filter(b => OUTDOOR.test(b.name));
@@ -2591,7 +2608,7 @@
 
   // ---------- events ----------
   document.addEventListener("click", ev => {
-    const t = ev.target.closest("[data-toggle],[data-action],[data-area],[data-temp],[data-hvac],[data-fan],[data-ac],[data-acquick],[data-acstep],[data-media],[data-shuffle],[data-repeat],[data-live],[data-clip],[data-colour],[data-ask],[data-askgo],[data-upd-now],[data-upd-later],[data-upd-skip],[data-scene],[data-camfull],[data-camset],[data-camsnap],[data-alarm],[data-tlcam],#jmic");
+    const t = ev.target.closest("[data-toggle],[data-action],[data-area],[data-temp],[data-hvac],[data-fan],[data-ac],[data-acquick],[data-acstep],[data-media],[data-shuffle],[data-repeat],[data-live],[data-clip],[data-colour],[data-ask],[data-askgo],[data-upd-now],[data-upd-later],[data-upd-skip],[data-scene],[data-theme],[data-camfull],[data-camset],[data-camsnap],[data-alarm],[data-tlcam],#jmic");
     if (!t) return;
     const d = t.dataset;
     try { recordUse(usageKey(d, t)); } catch { /* never block the button */ }
@@ -2613,6 +2630,7 @@
       return;
     }
     if (d.scene) { svc("scene", "turn_on", {}, { entity_id: d.scene }).catch(() => {}); return; }
+    if (d.theme) { const [room, theme] = d.theme.split("|"); svc("script", "turn_on", { variables: { room, theme } }, { entity_id: "script.finca_room_theme" }).catch(() => {}); toast("Theme on"); return; }
     // 2 Dec (owner): the games room switch always turns its lights on in warm white (colours and scenes are set separately)
     if (d.area) { const ids = d.area.split(","); const on = t.getAttribute("aria-checked") === "true";
       const warm = !on && /^games room$/i.test(d.room || "") ? { color_temp_kelvin: 2700, brightness_pct: 80 } : {};
