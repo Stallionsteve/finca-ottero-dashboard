@@ -3076,7 +3076,9 @@
       if (d.sheet === "weather") setTimeout(() => { wx.sheet = true; sheet(weatherCard(true) || '<p>Loading the forecast…</p>', true); }, 350);
     }, { type: "subscribe_events", event_type: "finca_show_page" }).then(() => { J.pageSub = true; }).catch(() => { J.pageSub = false; });
     H.subscribeEntities(conn, ents2 => { store.states = ents2; scheduleRender(); try { tabletRelay(); } catch { /* never block updates */ }
-      if (!booted) { booted = true; if (location.hash !== "#talk" && !hud.on) setTimeout(jarvisBoot, 400); } });
+      if (!booted) { booted = true; if (location.hash !== "#talk" && !hud.on) setTimeout(jarvisBoot, 400);
+        // 6 Dec: the wall tablet reports which version it is running (shown in the logbook), so an old copy can be spotted
+        try { if (/Android/i.test(navigator.userAgent) && !/Mobile/i.test(navigator.userAgent)) conn.sendMessagePromise({ type: "fire_event", event_type: "finca_app_hello", event_data: { wall: true, build: String(window.FINCA_VERSION || "") } }).catch(() => {}); } catch { /* fine */ } } });
   }
 
   // "System at work" background layer (15 Nov): drawn once, animated by CSS only (cheap for the phone).
