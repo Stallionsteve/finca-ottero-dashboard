@@ -1419,7 +1419,10 @@
     "media_player.bedroom_sonos_connect_media_renderer": "media_player.bedroom_bedroom", "media_player.bedroom_2_sonos_play_5_media_renderer": "media_player.bedroom_2_bedroom_2" };
   function sonosFavs() {
     const src = (st("media_player.bar_bar") || st("media_player.tv_room_tv_room") || { attributes: {} }).attributes.source_list || [];
-    return [...new Set(src.filter(x => !/^(line-in|tv|audio component)/i.test(x)))];   // a favourite saved twice shows once
+    // 6 Dec (owner): stations tested on the Sonos (Bar 2, volume 0). BBC Radio 1, BBC 6 Music and 1Xtra don't play outside the UK,
+    // and one of the two "Apple Music 1" favourites is a broken duplicate (the working one has a non-breaking space): hidden.
+    const dead = x => /^(bbc radio 1|bbc 6|1xtra)$/i.test(x.trim()) || x === "Apple Music 1";
+    return [...new Set(src.filter(x => !/^(line-in|tv|audio component)/i.test(x) && !dead(x)))];   // a favourite saved twice shows once
   }
   // Search results (14 Nov): one search per Enter/Search tap (not per letter: keeps Spotify's rate limit happy),
   // a compact list with covers; tap one to select it, then Play.
