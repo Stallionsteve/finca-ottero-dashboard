@@ -155,7 +155,12 @@
   const st = id => (id && store.states[id]) || null;
   const nmRaw = s => (s && s.attributes && s.attributes.friendly_name) || (s ? s.entity_id : "");
   // Tidy names (15 Nov): "Ganes Room2" → "Games Room 2", "Room2" → "Room 2", doubled spaces.
-  const nm = s => nmRaw(s).replace(/\bganes\b/i, "Games").replace(/([a-z])(\d+)$/i, "$1 $2").replace(/\s{2,}/g, " ").trim();
+  // 9 Dec (owner renamed the speakers in Sonos): Music Assistant's copies keep the old names (Bar, Bar 2, Move…), so they are
+  // shown under their Sonos twin's current name (Kitchen Right, Kitchen Left, Gamesroom Darts…).
+  const MA_TWIN = { "media_player.move_2": "media_player.move", "media_player.bar": "media_player.bar_bar", "media_player.bar_2": "media_player.bar_2_bar_2",
+    "media_player.games_room": "media_player.games_room_games_room", "media_player.ganes_room2": "media_player.ganes_room2_ganes_room2" };
+  const twinName = s => { const t = s && MA_TWIN[s.entity_id] && store.states[MA_TWIN[s.entity_id]]; return t && t.attributes.friendly_name ? t.attributes.friendly_name : nmRaw(s); };
+  const nm = s => twinName(s).replace(/\bganes\b/i, "Games").replace(/([a-z])(\d+)$/i, "$1 $2").replace(/\s{2,}/g, " ").trim();
   const natCmp = (a, b) => String(a).localeCompare(String(b), "en", { numeric: true, sensitivity: "base" });
   // House order (15 Nov, owner): rooms listed as you move through the finca; anything new goes after, A–Z.
   const ROOM_ORDER = ["living room", "kitchen", "downstairs lounge", "hallway", "front door", "bar", "terrace", "pool", "pool house",
