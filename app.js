@@ -1382,12 +1382,14 @@
   // speaker, which Sonos only plays as part of the set). Phones and iPads reply on themselves unless changed.
   // 24 Nov (owner): not the TV speakers (he could talk over a programme). The tablet uses whatever is picked (Bar for now);
   // a small Sonos bolted under the tablet will become its dedicated reply speaker.
-  function defaultReply() { return "device"; }
+  // 9 Dec (owner): Kitchen Right (was "Bar") is the tablet's reply speaker; Kitchen Left takes over if it is unavailable.
+  function defaultReply() { return IS_WALL_TABLET ? "media_player.bar_bar" : "device"; }
+  const replyBackup = r => (r === "media_player.bar_bar" && !ok(st(r)) && ok(st("media_player.bar_2_bar_2"))) ? "media_player.bar_2_bar_2" : r;
   const SAT = "assist_satellite.android_voice_assistant_assist_satellite", SAT_MP = "media_player.android_voice_assistant_media_player";
   const relay = { last: "", muted: false, prevVol: 1, runDone: "" };
   function tabletRelay() {
     if (!IS_WALL_TABLET || store.mode === "demo" || !store.conn) return;
-    const reply = mem.get("jarvis.reply", defaultReply()), sat = st(SAT); if (!sat) return;
+    const reply = replyBackup(mem.get("jarvis.reply", defaultReply())), sat = st(SAT); if (!sat) return;
     const state = sat.state, was = relay.last; relay.last = state;
     if (state === was) return;
     const toSpeaker = /^media_player\./.test(reply) && st(reply) && ok(st(reply));
@@ -1488,7 +1490,7 @@
     loadLibrary();
     if (!lib.items || !lib.items.length) return "";
     ms.libRows = lib.items.map(x => ({ ...x, kind: "Playlist" }));
-    return `<div class="lib-head"><span>Your Spotify</span><small>${lib.items.length} playlists · tap one, then Play</small></div>
+    return `<div class="lib-head"><span>Your Spotify</span><small>${lib.items.length} playlists · tap one, then Play</small><button type="button" class="btn btn-sm btn-ghost" data-action="pl-refresh" aria-label="Refresh playlists from Spotify">${lib.refreshing ? "Refreshing…" : "Refresh"}</button></div>
       <div class="lib-row" role="listbox" aria-label="Your playlists">${ms.libRows.map((x, i) => { const liked = /^liked songs/i.test(x.name);
         return `<button type="button" class="lib-card ${liked ? "liked" : ""}" role="option" data-libi="${i}" aria-selected="${!!ms.sel && ms.sel.uri === x.uri}">
           <span class="lib-art">${liked ? icon("heart") : `<img src="${esc(x.image || FALLBACK_ART)}" alt="" loading="lazy">`}<span class="ms-ck" aria-hidden="true">${icon("check")}</span></span>
@@ -2699,6 +2701,13 @@
         .catch(e => toast(`Home Assistant refused that: ${e.message || e.code}`));
     }
     else if (a === "more") { ev.preventDefault(); moreSheet(); }
+    // 9 Dec (owner): new Spotify playlists. Home Assistant restarts Music Assistant (never while it is playing), which re-reads
+    // Spotify; the list here is re-read about a minute later.
+    else if (a === "pl-refresh") { ev.preventDefault();
+      if (store.mode !== "live" || !store.conn) return;
+      store.conn.sendMessagePromise({ type: "fire_event", event_type: "finca_refresh_playlists", event_data: {} }).catch(() => {});
+      lib.refreshing = true; lastHtml = ""; render(false); toast("Refreshing your Spotify playlists. Not while music is playing; new ones appear in about a minute.");
+      setTimeout(() => { lib.refreshing = false; lib.at = 0; loadLibrary(); }, 75000); }
     else if (a === "share-app") { ev.preventDefault(); shareApp(); }
     else if (a === "sfx-toggle") { ev.preventDefault(); sfxToggle(); }
     else if (a === "sys-enable") { ev.preventDefault(); enableSysHealth(); }
@@ -2928,6 +2937,7 @@
     if (location.hash === "#jarvis") { renderNav("jarvis"); openJarvis(); return; }
     if (location.hash === "#talk") { talkFromShortcut(); return; }
     if (location.hash === "#more") return;
+    if (location.hash === "#media") lib.at = Math.min(lib.at, Date.now() - 14 * 60000);   // 9 Dec: opening Music re-reads the playlists (at most once a minute)
     closeLayer(); render(true);
   });
   // Self-heal (14 Nov): a phone holding an old start page keeps loading old versions. If this page didn't come
@@ -2936,18 +2946,19 @@
     sessionStorage.setItem("finca.healed", "1");
     fetch("index.html", { cache: "reload" }).then(r => r.text()).then(t => { if (/version\.txt/.test(t)) { localStorage.removeItem("finca.sha"); location.reload(); } }).catch(() => {});
   } } catch { /* storage unavailable */ }
-  { const fab = $("#jarvis-fab"); if (fab && !fab.querySelector("svg.hud")) fab.innerHTML = `<svg class="hud" viewBox="0 0 100 100" aria-hidden="true">
+  // 9 Dec: a phone holding an older start page gets the new animated Jarvis button too
+  { const fab = $("#jarvis-fab"); if (fab && !fab.querySelector(".orb")) fab.innerHTML = `<svg class="hud" viewBox="0 0 100 100" aria-hidden="true">
   <defs>
     <radialGradient id="jcore" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#1b4fd8"/><stop offset=".55" stop-color="#0b1f6e"/><stop offset="1" stop-color="#040b2c"/></radialGradient>
     <radialGradient id="jglow" cx="50%" cy="50%" r="50%"><stop offset=".55" stop-color="#5fd4ff" stop-opacity="0"/><stop offset=".8" stop-color="#5fd4ff" stop-opacity=".55"/><stop offset="1" stop-color="#5fd4ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="jflash" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffffff" stop-opacity=".95"/><stop offset=".35" stop-color="#9fe8ff" stop-opacity=".55"/><stop offset="1" stop-color="#5fd4ff" stop-opacity="0"/></radialGradient>
   </defs>
   <circle cx="50" cy="50" r="49" fill="url(#jglow)"/>
   <g class="ring r1"><circle cx="50" cy="50" r="45" fill="none" stroke="#7fdcff" stroke-width="1.2" stroke-dasharray="18 6 4 6" opacity=".9"/></g>
   <g class="ring r2"><circle cx="50" cy="50" r="40.5" fill="none" stroke="#3ab8ff" stroke-width="3" stroke-dasharray="2 3.2" opacity=".75"/></g>
-  <g class="ring r3"><circle cx="50" cy="50" r="36" fill="none" stroke="#9fe8ff" stroke-width="1.4" stroke-dasharray="40 10 12 10" opacity=".85"/></g>
-  <circle cx="50" cy="50" r="32" fill="url(#jcore)" stroke="#6fd7ff" stroke-width="1.2"/>
-  <circle class="spark" cx="40" cy="38" r="14" fill="#7fdcff" opacity=".18"/>
-  <text x="50" y="54.5" text-anchor="middle" class="jlabel">JARVIS</text>
+    <!-- 9 Dec (owner): the Jarvis artwork (glowing rings) inside the spinning HUD rings, slowly turning and pulsing -->
+  <g class="orb"><image href="jarvis-orb.webp" x="13" y="13" width="74" height="74"/></g>
+  <circle class="spark" cx="50" cy="50" r="12" fill="url(#jflash)"/>
 </svg>`; }
   // ---------- UI sounds (21 Nov) ----------
   // Original sounds made by the app itself (Web Audio, no files, nothing downloaded): a faint "tick" for buttons and a
