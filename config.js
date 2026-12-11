@@ -8,7 +8,7 @@ window.FINCA_CONFIG = {
   // Anything whose name or entity id matches one of these never appears in the app.
   // The guest-bedroom air conditioner stays independent for guests.
   // Victron and Ring control switches are never shown either: they change inverter or security behaviour.
-  hide: [/guest/i, /^venus /i, /multiplus/i, /hub4/i, /motion detection$/i],
+  hide: [/guest/i, /^venus /i, /multiplus/i, /hub4/i, /motion detection$/i, /^light\.living_room_living_room_[2-5]$/],   // 11 Dec: + old entries of the 4 re-paired ceiling bulbs (now _7.._10)
 
   // Named devices, found by their Home Assistant name. Set `entity` to pin an exact entity id.
   devices: {
@@ -30,8 +30,8 @@ window.FINCA_CONFIG = {
   ceiling: {
     name: "Living room ceiling", room: "Living Room", theme: "living_room_ceiling",
     lights: [
-      ["light.living_room_living_room_2", "Front left"], ["light.living_room_living_room_6", "Front middle"], ["light.living_room_living_room_5", "Front right"],
-      ["light.living_room_living_room_1", "Back left"], ["light.living_room_living_room_3", "Back middle"], ["light.living_room_living_room_4", "Back right"]
+      ["light.living_room_living_room_8", "Front left"], ["light.living_room_living_room_10", "Front middle"], ["light.living_room_living_room_7", "Front right"],
+      ["light.living_room_living_room_1", "Back left"], ["light.living_room_living_room_9", "Back middle"], ["light.living_room_living_room_6", "Back right"]
     ]
   },
 
