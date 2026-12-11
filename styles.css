@@ -521,7 +521,7 @@ input.temp-range::-moz-range-track { background: linear-gradient(90deg, #ffb46b,
 .qbtn.is-on span { color: var(--sand); font-weight: 600; }
 .qbtn:active { transform: scale(0.98); }
 .quick .qbtn:nth-child(n+3) { display: none; }
-@media (min-width: 700px) { .quick { grid-template-columns: repeat(4, minmax(0, 1fr)); } .quick .qbtn:nth-child(n+3) { display: grid; } .qbtn { min-height: 140px; } .qbtn b { font-size: 20px; } }
+@media (min-width: 700px) { .quick { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } .quick .qbtn:nth-child(n+3) { display: grid; } .qbtn { min-height: 140px; } .qbtn b { font-size: 20px; } }
 
 /* Security: recent activity as a horizontal strip */
 .act-strip { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 10px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }

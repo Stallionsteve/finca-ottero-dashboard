@@ -25,6 +25,16 @@ window.FINCA_CONFIG = {
   // eWeLink switches that are really lights, shown on the Lighting page.
   lightingSwitches: [/bathroom light/i, /bedroom light/i, /^fire\b/i, /fireplace/i],
 
+  // 11 Dec (owner): the six Govee ceiling spotlights in the living room get their own card, switch and Home button,
+  // separate from the Hue TV lights. Listed by position, facing the TV: front row (TV side) left to right, then back row.
+  ceiling: {
+    name: "Living room ceiling", room: "Living Room", theme: "living_room_ceiling",
+    lights: [
+      ["light.living_room_living_room_2", "Front left"], ["light.living_room_living_room_6", "Front middle"], ["light.living_room_living_room_5", "Front right"],
+      ["light.living_room_living_room_1", "Back left"], ["light.living_room_living_room_3", "Back middle"], ["light.living_room_living_room_4", "Back right"]
+    ]
+  },
+
   // Schedules kept in eWeLink (display only — Home Assistant cannot see them). Minutes after midnight.
   schedules: {
     pump: [[630, 930], [990, 1125]],

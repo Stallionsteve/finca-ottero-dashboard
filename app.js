@@ -160,7 +160,10 @@
   const MA_TWIN = { "media_player.move_2": "media_player.move", "media_player.bar": "media_player.bar_bar", "media_player.bar_2": "media_player.bar_2_bar_2",
     "media_player.games_room": "media_player.games_room_games_room", "media_player.ganes_room2": "media_player.ganes_room2_ganes_room2" };
   const twinName = s => { const t = s && MA_TWIN[s.entity_id] && store.states[MA_TWIN[s.entity_id]]; return t && t.attributes.friendly_name ? t.attributes.friendly_name : nmRaw(s); };
-  const nm = s => twinName(s).replace(/\bganes\b/i, "Games").replace(/([a-z])(\d+)$/i, "$1 $2").replace(/\s{2,}/g, " ").trim();
+  // 11 Dec (owner): the living room ceiling spotlights are named by where they are (config.js → ceiling).
+  const CEIL = C.ceiling || null;
+  const ceilPos = id => CEIL ? CEIL.lights.findIndex(x => x[0] === id) : -1;
+  const nm = s => s && ceilPos(s.entity_id) >= 0 ? "Ceiling " + CEIL.lights[ceilPos(s.entity_id)][1].toLowerCase() : twinName(s).replace(/\bganes\b/i, "Games").replace(/([a-z])(\d+)$/i, "$1 $2").replace(/\s{2,}/g, " ").trim();
   const natCmp = (a, b) => String(a).localeCompare(String(b), "en", { numeric: true, sensitivity: "base" });
   // House order (15 Nov, owner): rooms listed as you move through the finca; anything new goes after, A–Z.
   const ROOM_ORDER = ["living room", "kitchen", "downstairs lounge", "hallway", "front door", "bar", "terrace", "pool", "pool house",
@@ -353,7 +356,9 @@
     e.s = e.s * Math.pow(0.5, (now - e.t) / (14 * 864e5)) + 1; e.t = now;  // score halves every 2 weeks unused
     u[key] = e; mem.set(USE_KEY, u);
   }
-  function roomLights(room) { return realLights().filter(s => (areaOf(s.entity_id) || "") === room && !independentLight(s)); }
+  function roomLights(room) {
+    if (CEIL && room === CEIL.name) return realLights().filter(s => ceilPos(s.entity_id) >= 0).sort((x, y) => ceilPos(x.entity_id) - ceilPos(y.entity_id));
+    return realLights().filter(s => (areaOf(s.entity_id) || "") === room && !independentLight(s) && ceilPos(s.entity_id) < 0); }
   function quickButton(key) {
     const [kind, a, b] = key.split(":");
     if (kind === "toggle") {
@@ -365,7 +370,7 @@
     if (kind === "area") {
       const ls = roomLights(a).filter(ok); if (!ls.length) return "";
       const on = ls.some(s => s.state === "on");
-      return `<button class="qbtn ${on ? "is-on" : ""}" data-area="${esc(ls.map(s => s.entity_id).join(","))}" data-room="${esc(a)}" aria-checked="${on}">${icon("bulb")}<b>${esc(a)} lights</b><span>${on ? "On" : "Off"}</span></button>`;
+      return `<button class="qbtn ${on ? "is-on" : ""}" data-area="${esc(ls.map(s => s.entity_id).join(","))}" data-room="${esc(a)}" aria-checked="${on}">${icon("bulb")}<b>${esc(CEIL && a === CEIL.name ? "Ceiling" : a)} lights</b><span>${on ? "On" : "Off"}</span></button>`;
     }
     if (kind === "ac") {
       const u = (C.alexaAC || []).find(x => x.id === a); if (!u) return "";
@@ -376,7 +381,8 @@
   }
   function quickCard() {
     // 2 Dec (owner): always these four, the lights used most from where the wall tablet is (no "most used" reshuffling)
-    const keys = ["area:Kitchen", "toggle:light.color_light_1", "area:Games Room", "area:Living Room"];
+    // 11 Dec (owner): plus the living room ceiling spotlights.
+    const keys = ["area:Kitchen", "toggle:light.color_light_1", "area:Games Room", "area:Living Room", ...(CEIL ? ["area:" + CEIL.name] : [])];
     const btns = keys.map(quickButton).filter(Boolean);
     return btns.length ? `<div class="quick" aria-label="Main lights">${btns.join("")}</div>` : "";
   }
@@ -713,11 +719,12 @@
     all("light").forEach(s => {
       const area = areaOf(s.entity_id) || (isGroup(s) ? nm(s) : "") || "Other lights";
       if (independentLight(s)) { add(nm(s), area, 1).lights.push(s); return; }
+      if (ceilPos(s.entity_id) >= 0) { add(CEIL.name, CEIL.room, 1).lights.push(s); return; }
       const b = add(area);
       if (isGroup(s) && !b.group) b.group = s; else if (!isGroup(s)) b.lights.push(s);
     });
     const out = [...buckets.values()].filter(b => b.lights.length || b.group).sort((a, b) => roomCmp(a.sortAs, b.sortAs) || a.sub - b.sub || natCmp(a.name, b.name));
-    out.forEach(b => b.lights.sort((x, y) => natCmp(nm(x), nm(y))));   // Bar 1, Bar 2 … Bar 5, then Side 1, Side 2
+    out.forEach(b => b.lights.sort((x, y) => (CEIL && b.name === CEIL.name) ? ceilPos(x.entity_id) - ceilPos(y.entity_id) : natCmp(nm(x), nm(y))));   // Bar 1, Bar 2 … Bar 5, then Side 1, Side 2
     return out;
   }
   // 25 Nov (owner): a room whose lights fall into named sets (Bar 1–5 and Side bar 1–2) gets a row per set, each with
@@ -789,7 +796,7 @@
         <span class="v">${anyOn ? bri + "%" : "Off"}</span></div>` : ""}
       ${subGroupRows(b)}
       ${sceneChips(b)}
-      ${b.lights.length > 1 || b.group ? `<div class="bulbs">${b.lights.map(s => `<button class="bulb ${s.state === "on" ? "on" : ""} ${ok(s) ? "" : "na"}" data-toggle="${s.entity_id}" data-hold="light:${s.entity_id}" ${lightRgb(s) ? `style="--dot:${rgbCss(lightRgb(s))}"` : ""} ${ok(s) ? "" : 'disabled title="No power: probably switched off at the wall"'} aria-pressed="${s.state === "on"}"><i></i>${esc(nm(s).replace(new RegExp("^" + b.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*", "i"), "") || nm(s))}</button>`).join("")}</div>` : ""}
+      ${b.lights.length > 1 || b.group ? `<div class="bulbs">${b.lights.map(s => `<button class="bulb ${s.state === "on" ? "on" : ""} ${ok(s) ? "" : "na"}" data-toggle="${s.entity_id}" data-hold="light:${s.entity_id}" ${lightRgb(s) ? `style="--dot:${rgbCss(lightRgb(s))}"` : ""} ${ok(s) ? "" : 'disabled title="No power: probably switched off at the wall"'} aria-pressed="${s.state === "on"}"><i></i>${esc(nm(s).replace(new RegExp("^" + b.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*", "i"), "").replace(/^ceiling\s+(\w)/i, (m, c) => c.toUpperCase()) || nm(s))}</button>`).join("")}</div>` : ""}
     </article>`;
   }
   // 22 Nov (owner): Hue scenes for each room, pulled live from Home Assistant (scene.* in the same area). The active one
@@ -813,6 +820,7 @@
     ["sunset", "Sunset", [25, 345, 290, 40]], ["ocean", "Ocean", [195, 215, 180, 235]], ["neon", "Neon arcade", [300, 180, 275, 190]],
     ["tropical", "Tropical", [130, 50, 170, 30]], ["fire", "Fire", [8, 28, 2, 38]], ["galaxy", "Galaxy", [250, 280, 305, 225]],
     ["cosy", "Cosy", null], ["bright", "Bright", null]] } };
+  if (CEIL) ROOM_THEMES[CEIL.name] = { area: CEIL.theme, list: ROOM_THEMES["Games Room"].list };
   function themeTiles(b) {
     const T = ROOM_THEMES[b.name]; if (!T) return "";
     const anyOn = b.lights.some(x => x.state === "on") || (b.group && b.group.state === "on");
@@ -2645,6 +2653,8 @@
     if (d.area) { const ids = d.area.split(","); const on = t.getAttribute("aria-checked") === "true";
       // 4 Dec (owner): the games room always comes on in the Cosy theme (soft warm white, every light in the room)
       if (!on && /^games room$/i.test(d.room || "")) { svc("script", "turn_on", { variables: { room: "games_room", theme: "cosy" } }, { entity_id: "script.finca_room_theme" }).catch(() => {}); return; }
+      // 11 Dec (owner): the ceiling spotlights come on in the same soft warm white (Cosy)
+      if (!on && CEIL && d.room === CEIL.name) { svc("script", "turn_on", { variables: { room: CEIL.theme, theme: "cosy" } }, { entity_id: "script.finca_room_theme" }).catch(() => {}); return; }
       svcEach("light", on ? "turn_off" : "turn_on", {}, ids, d.room || ""); return; }
     if (d.temp) { const s = st(d.temp); svc("climate", "set_temperature", { temperature: Math.round((s.attributes.temperature + parseFloat(d.delta)) * 10) / 10 }, { entity_id: d.temp }); return; }
     if (d.hvac) { svc("climate", "set_hvac_mode", { hvac_mode: d.mode }, { entity_id: d.hvac }); return; }
