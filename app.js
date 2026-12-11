@@ -708,7 +708,7 @@
   const outsideGroup = b => b.group ? b.lights.filter(x => !(b.group.attributes.entity_id || []).includes(x.entity_id)) : [];
   const roomTargets = b => (b.group ? [b.group, ...outsideGroup(b)] : b.lights);
   function independentLight(s) {
-    if (!s || isGroup(s) || platformOf(s.entity_id) !== "hue") return false;
+    if (!s || isGroup(s) || ceilPos(s.entity_id) >= 0 || platformOf(s.entity_id) !== "hue") return false;
     const area = areaOf(s.entity_id); if (!area) return false;
     const g = all("light").find(x => isGroup(x) && areaOf(x.entity_id) === area && Array.isArray(x.attributes.entity_id));
     return !!g && !g.attributes.entity_id.includes(s.entity_id);
@@ -718,8 +718,8 @@
     const add = (name, sortAs, sub = 0) => { if (!buckets.has(name)) buckets.set(name, { name, sortAs: sortAs || name, sub, group: null, lights: [] }); return buckets.get(name); };
     all("light").forEach(s => {
       const area = areaOf(s.entity_id) || (isGroup(s) ? nm(s) : "") || "Other lights";
-      if (independentLight(s)) { add(nm(s), area, 1).lights.push(s); return; }
       if (ceilPos(s.entity_id) >= 0) { add(CEIL.name, CEIL.room, 1).lights.push(s); return; }
+      if (independentLight(s)) { add(nm(s), area, 1).lights.push(s); return; }
       const b = add(area);
       if (isGroup(s) && !b.group) b.group = s; else if (!isGroup(s)) b.lights.push(s);
     });
