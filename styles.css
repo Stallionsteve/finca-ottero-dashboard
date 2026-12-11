@@ -521,6 +521,11 @@ input.temp-range::-moz-range-track { background: linear-gradient(90deg, #ffb46b,
 .qbtn.is-on span { color: var(--sand); font-weight: 600; }
 .qbtn:active { transform: scale(0.98); }
 .quick .qbtn:nth-child(n+3) { display: none; }
+.qtile { cursor: default; align-content: space-between; }
+.qtile .qtap { display: grid; justify-items: start; gap: 6px; text-align: left; width: 100%; padding: 0; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.qtile .bri { width: 100%; margin: 0; }
+.qtile .bri input { width: 100%; }
+.qtile:active { transform: none; }
 @media (min-width: 700px) { .quick { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } .quick .qbtn:nth-child(n+3) { display: grid; } .qbtn { min-height: 140px; } .qbtn b { font-size: 20px; } }
 
 /* Security: recent activity as a horizontal strip */

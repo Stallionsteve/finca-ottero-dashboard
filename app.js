@@ -370,6 +370,13 @@
     if (kind === "area") {
       const ls = roomLights(a).filter(ok); if (!ls.length) return "";
       const on = ls.some(s => s.state === "on");
+      if (CEIL && a === CEIL.name) {
+        // 11 Dec (owner): Home tile for the 6 ceiling spotlights as a block, with its own dimmer.
+        const lit = ls.filter(s => s.state === "on" && s.attributes.brightness);
+        const v = lit.length ? Math.round(lit.reduce((t, s) => t + s.attributes.brightness, 0) / lit.length / 2.55) : 0;
+        const ids = ls.map(s => s.entity_id).join(",");
+        return `<div class="qbtn qtile ${on ? "is-on" : ""}"><button class="qtap" data-area="${esc(ids)}" data-room="${esc(a)}" aria-checked="${on}" aria-label="Living room ceiling lights">${icon("bulb")}<b>Living room ceiling</b><span>${on ? (v ? v + "%" : "On") : "Off"}</span></button><div class="bri"><input type="range" id="bri-quick-ceiling" min="1" max="100" value="${v || 50}" style="--val:${v || 50}%" data-bri="${esc(ids)}" aria-label="Living room ceiling brightness" ${on ? "" : "disabled"}></div></div>`;
+      }
       return `<button class="qbtn ${on ? "is-on" : ""}" data-area="${esc(ls.map(s => s.entity_id).join(","))}" data-room="${esc(a)}" aria-checked="${on}">${icon("bulb")}<b>${esc(CEIL && a === CEIL.name ? "Ceiling" : a)} lights</b><span>${on ? "On" : "Off"}</span></button>`;
     }
     if (kind === "ac") {
