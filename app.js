@@ -219,6 +219,7 @@
     clearTimeout(toast.t); toast.t = setTimeout(() => { host.innerHTML = ""; }, 3600);
   }
 
+  // 11 Dec: colour changes carry a 1-second fade; the Govee ceiling spotlights ignore instant colour changes.
   // ---------- update bubble (12 Nov): updates that ask first, shown while the app is open ----------
   const ASK_UPDATES = ["update.home_assistant_core_update", "update.home_assistant_operating_system_update", "update.ewelink_smart_home_update", "update.mosquitto_broker_update"];
   const laterUpdates = new Set();
@@ -883,7 +884,7 @@
         const dx = ev.clientX - box.left - r, dy = ev.clientY - box.top - r;
         const h = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360, sat = Math.min(1, Math.hypot(dx, dy) / r);
         place(h, sat);
-        if (send) svcEach("light", "turn_on", { hs_color: [Math.round(h), Math.round(sat * 100)] }, $("#ctarget").value.split(","), "colour");
+        if (send) svcEach("light", "turn_on", { hs_color: [Math.round(h), Math.round(sat * 100)], transition: 1 }, $("#ctarget").value.split(","), "colour");
       };
       let down = false;
       wheel.addEventListener("pointerdown", ev => { down = true; wheel.setPointerCapture(ev.pointerId); pick(ev, false); });
@@ -891,7 +892,7 @@
       wheel.addEventListener("pointerup", ev => { if (down) { down = false; pick(ev, true); } });
     }
     const t = $("#ctemp");
-    if (t) t.addEventListener("change", () => svcEach("light", "turn_on", { color_temp_kelvin: +t.value }, $("#ctarget").value.split(","), "white"));
+    if (t) t.addEventListener("change", () => svcEach("light", "turn_on", { color_temp_kelvin: +t.value, transition: 1 }, $("#ctarget").value.split(","), "white"));
   }
 
   function viewLighting() {
@@ -2737,7 +2738,7 @@
     else if (a === "dev-toggle") { ev.preventDefault(); devOpen = !devOpen; lastHtml = ""; render(false); }
     else if (a === "ms-clear") { ev.preventDefault(); ms.q = ""; ms.res = null; ms.sel = null; ms.err = ""; const i = $("#music-q"); if (i) i.value = ""; lastHtml = ""; render(false); }
     else if (a === "night") { ev.preventDefault();   // dims everything that's on to a warm 10%
-      svcEach("light", "turn_on", { brightness_pct: 10, color_temp_kelvin: 2200 }, realLights().filter(x => x.state === "on").map(x => x.entity_id), "night").then(() => toast("Night lights: everything dimmed to a warm 10%")).catch(() => null); }
+      svcEach("light", "turn_on", { brightness_pct: 10, color_temp_kelvin: 2200, transition: 1 }, realLights().filter(x => x.state === "on").map(x => x.entity_id), "night").then(() => toast("Night lights: everything dimmed to a warm 10%")).catch(() => null); }
     else if (a === "alarm-go") { ev.preventDefault(); closeLayer(); const al = all("alarm_control_panel")[0];
       if (al) svc("alarm_control_panel", t.dataset.svc, {}, { entity_id: al.entity_id }).then(() => toast(t.dataset.svc === "alarm_disarm" ? "Disarming…" : "Arming…")).catch(() => {}); }
     else if (a === "privacy") { ev.preventDefault(); const on = INDOOR_CAMS.every(k => (st(`switch.${k}_motion_detection`) || {}).state === "off");
