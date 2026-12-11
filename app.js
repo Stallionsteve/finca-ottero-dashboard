@@ -225,7 +225,8 @@
   function updateBubble() {
     let host = $("#update-host");
     if (!host) { host = document.createElement("div"); host.id = "update-host"; document.body.appendChild(host); }
-    if (store.mode === "demo") { host.innerHTML = ""; return; }
+    // 11 Dec (owner): "Finca quiet updates" on = no update pop-ups at all (guests staying).
+    if (store.mode === "demo" || (st("switch.finca_quiet_updates") || {}).state === "on") { host.innerHTML = ""; return; }
     const busy = ASK_UPDATES.map(st).find(s => s && s.attributes.in_progress);
     const u = ASK_UPDATES.map(st).find(s => s && s.state === "on" && !s.attributes.in_progress && !laterUpdates.has(s.entity_id + s.attributes.latest_version));
     const a = busy ? busy.attributes : u ? u.attributes : null;
