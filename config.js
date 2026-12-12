@@ -27,6 +27,8 @@ window.FINCA_CONFIG = {
 
   // 11 Dec (owner): the six Govee ceiling spotlights in the living room get their own card, switch and Home button,
   // separate from the Hue TV lights. Listed by position, facing the TV: front row (TV side) left to right, then back row.
+  // 12 Dec (owner): tapping these rooms on comes on warm white at these levels
+  onLevel: { "Kitchen": 25, "Living Room": 16, "Living room ceiling": 16 },
   ceiling: {
     name: "Living room ceiling", room: "Living Room", theme: "living_room_ceiling",
     lights: [

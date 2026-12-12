@@ -2663,7 +2663,9 @@
       // 4 Dec (owner): the games room always comes on in the Cosy theme (soft warm white, every light in the room)
       if (!on && /^games room$/i.test(d.room || "")) { svc("script", "turn_on", { variables: { room: "games_room", theme: "cosy" } }, { entity_id: "script.finca_room_theme" }).catch(() => {}); return; }
       // 11 Dec (owner): the ceiling spotlights come on in the same soft warm white (Cosy)
-      if (!on && CEIL && d.room === CEIL.name) { svc("script", "turn_on", { variables: { room: CEIL.theme, theme: "cosy" } }, { entity_id: "script.finca_room_theme" }).catch(() => {}); return; }
+      // 12 Dec (owner): kitchen, living room and ceiling come on warm white at their everyday level (C.onLevel)
+      const lvl = !on && (C.onLevel || {})[d.room || ""];
+      if (lvl) { svcEach("light", "turn_on", { color_temp_kelvin: 2700, brightness_pct: lvl, transition: 1 }, ids, d.room || ""); return; }
       svcEach("light", on ? "turn_off" : "turn_on", {}, ids, d.room || ""); return; }
     if (d.temp) { const s = st(d.temp); svc("climate", "set_temperature", { temperature: Math.round((s.attributes.temperature + parseFloat(d.delta)) * 10) / 10 }, { entity_id: d.temp }); return; }
     if (d.hvac) { svc("climate", "set_hvac_mode", { hvac_mode: d.mode }, { entity_id: d.hvac }); return; }
