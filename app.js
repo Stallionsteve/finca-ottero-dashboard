@@ -2653,6 +2653,24 @@
   }
 
   // ---------- events ----------
+  // 12 Dec (owner, "idiot-proof"): if nothing has changed 6 s after a light/switch tap, say so in plain words
+  // (usually a wall switch is off, or the device is offline), instead of leaving people wondering.
+  function watchTap(ids, wantOn, label) {
+    if (store.mode === "demo") return;
+    setTimeout(() => {
+      const ss = ids.map(st).filter(Boolean); if (!ss.length) return;
+      const okNow = ss.some(x => (x.state === "on") === wantOn);
+      if (okNow) return;
+      const dead = ss.every(x => x.state === "unavailable"), many = ids.length > 1;
+      toast(dead ? `${label} ${many ? "aren't" : "isn't"} connected right now. Check the wall switch is on.` : `${label} ${many ? "haven't" : "hasn't"} responded yet. If nothing happens, check the wall switch is on and try again.`);
+    }, 6000);
+  }
+  // Instant feedback: every button flashes briefly when tapped, so it's clear the tap registered.
+  document.addEventListener("pointerdown", ev => {
+    const b = ev.target.closest("button, .qbtn, .tile, .chip[data-theme], [data-scene]"); if (!b) return;
+    b.classList.remove("tap-flash"); void b.offsetWidth; b.classList.add("tap-flash");
+    setTimeout(() => b.classList.remove("tap-flash"), 450);
+  }, { passive: true });
   document.addEventListener("click", ev => {
     const t = ev.target.closest("[data-toggle],[data-action],[data-area],[data-temp],[data-hvac],[data-fan],[data-ac],[data-acquick],[data-acstep],[data-media],[data-shuffle],[data-repeat],[data-live],[data-clip],[data-colour],[data-ask],[data-askgo],[data-upd-now],[data-upd-later],[data-upd-skip],[data-scene],[data-theme],[data-camfull],[data-camset],[data-camsnap],[data-alarm],[data-tlcam],#jmic");
     if (!t) return;
@@ -2666,19 +2684,24 @@
     if (d.updSkip) { svc("update", "skip", {}, { entity_id: d.updSkip }).then(() => toast("Ignored. You'll hear about the next version.")).catch(() => {}); return; }
     if (d.toggle) {
       ev.preventDefault();
-      const s = st(d.toggle); if (!s || s.state === "unavailable") return;  // "unknown" (never used yet) counts as off
+      const s = st(d.toggle); if (!s) return;
+      // 12 Dec (owner): a tap on something that isn't connected used to do nothing at all; now it says why
+      if (s.state === "unavailable") { toast(`${nm(s)} isn't connected right now. If it's a light or plug, check its wall switch is on.`); return; }  // "unknown" (never used yet) counts as off
       if (MODE_WATCH[d.toggle]) {
         if (modeIsBusy(d.toggle)) return;   // already on its way: ignore extra taps
         const to = s.state === "on" ? "off" : "on"; modeBusy[d.toggle] = { to, at: Date.now() }; markModes();
         toast(`${MODE_WATCH[d.toggle].name} ${to === "on" ? "starting" : "ending"}…`);
       }
-      svc(domainOf(d.toggle), s.state === "on" || (domainOf(d.toggle) === "climate" && s.state !== "off") ? "turn_off" : "turn_on", {}, { entity_id: d.toggle });
+      const turnOff = s.state === "on" || (domainOf(d.toggle) === "climate" && s.state !== "off");
+      svc(domainOf(d.toggle), turnOff ? "turn_off" : "turn_on", {}, { entity_id: d.toggle });
+      if (!MODE_WATCH[d.toggle] && /^(light|switch|fan|input_boolean)\./.test(d.toggle)) watchTap([d.toggle], !turnOff, nm(s));
       return;
     }
     if (d.scene) { svc("scene", "turn_on", {}, { entity_id: d.scene }).catch(() => {}); return; }
     if (d.theme) { const [room, theme] = d.theme.split("|"); svc("script", "turn_on", { variables: { room, theme } }, { entity_id: "script.finca_room_theme" }).catch(() => {}); toast("Theme on"); return; }
     // 2 Dec (owner): the games room switch turns its lights on in a fixed warm white (colours and themes are set separately)
     if (d.area) { const ids = d.area.split(","); const on = t.getAttribute("aria-checked") === "true";
+      watchTap(ids, !on, d.room ? `${d.room} lights` : "Those lights");
       // 4 Dec (owner): the games room always comes on in the Cosy theme (soft warm white, every light in the room)
       if (!on && /^games room$/i.test(d.room || "")) { svc("script", "turn_on", { variables: { room: "games_room", theme: "cosy" } }, { entity_id: "script.finca_room_theme" }).catch(() => {}); return; }
       // 11 Dec (owner): the ceiling spotlights come on in the same soft warm white (Cosy)

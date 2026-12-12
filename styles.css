@@ -1240,3 +1240,8 @@ button.bulb { -webkit-touch-callout: none; user-select: none; }
 .quick .qtile .qtap { grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 2px; align-items: center; }
 .quick .qtile .qtap svg { grid-row: span 2; }
 .quick .qtile .bri { padding-top: 4px; }
+
+/* 12 Dec (owner): a quick glow on every tap, so it's obvious the tap registered */
+@keyframes tapflash { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sunset, #ff8a3d) 55%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+.tap-flash { animation: tapflash .45s ease-out; }
+@media (prefers-reduced-motion: reduce) { .tap-flash { animation: none; } }
