@@ -2528,7 +2528,16 @@
       };
       tick();
     },
-    state(s) { if (!hud.el) return; hud.el.dataset.state = s; hud.el.querySelector(".jhud-state").textContent = { ready: "Tap to talk", listening: "Listening…", followup: "Go ahead…", thinking: "Thinking…", speaking: "" }[s] || ""; },
+    state(s) { if (!hud.el) return; hud.el.dataset.state = s; const lab = hud.el.querySelector(".jhud-state");
+      lab.textContent = { ready: "Tap to talk", listening: "Listening…", followup: "Go ahead…", thinking: "Thinking…", speaking: "" }[s] || "";
+      // 12 Dec (owner): web answers (news, weather, questions about the world) take up to ~10 s, which looked like a failure.
+      // While he is still thinking, the label says so after 3 s, and again after 8 s.
+      clearTimeout(hud.waitT1); clearTimeout(hud.waitT2);
+      if (s === "thinking") {
+        const el = hud.el, still = () => hud.el === el && el.dataset.state === "thinking";
+        hud.waitT1 = setTimeout(() => { if (still()) lab.textContent = "One moment, checking…"; }, 3000);
+        hud.waitT2 = setTimeout(() => { if (still()) lab.textContent = "Still checking, nearly there…"; }, 8000);
+      } },
     heard(t) { if (hud.el) hud.el.querySelector(".jhud-heard").textContent = t ? `“${t}”` : ""; },
     say(t) { if (!hud.el) return; hud.state("speaking"); hud.el.querySelector(".jhud-say").textContent = t || ""; },
     close(after = 0) {
