@@ -5,6 +5,13 @@
 (() => {
   "use strict";
   const C = window.FINCA_CONFIG;
+  // 12 Dec: the wall tablet is any Android screen whose short side is at least 600 px (some tablet browsers say "Mobile",
+  // so the old user-agent test missed it and the tablet never went back to Home by itself). ?wall=1 / ?wall=0 overrides, remembered.
+  const WALL_TABLET = (() => {
+    const q = new URLSearchParams(location.search).get("wall");
+    try { if (q === "1" || q === "0") localStorage.setItem("finca.wall", q); const m = localStorage.getItem("finca.wall"); if (m === "1" || m === "0") return m === "1"; } catch { /* fine */ }
+    return /Android/i.test(navigator.userAgent) && (!/Mobile/i.test(navigator.userAgent) || Math.min(screen.width, screen.height) >= 600);
+  })();
   const Demo = window.FincaDemo;
   window.FincaAppLoaded = true;
   // Defaults for settings added after the first install, so an older config.js still gets them.
@@ -361,25 +368,28 @@
   function roomLights(room) {
     if (CEIL && room === CEIL.name) return realLights().filter(s => ceilPos(s.entity_id) >= 0).sort((x, y) => ceilPos(x.entity_id) - ceilPos(y.entity_id));
     return realLights().filter(s => (areaOf(s.entity_id) || "") === room && !independentLight(s) && ceilPos(s.entity_id) < 0); }
+  function lightTile(ls, room, label) {
+    const on = ls.some(s => s.state === "on");
+    const lit = ls.filter(s => s.state === "on" && s.attributes.brightness);
+    const v = lit.length ? Math.round(lit.reduce((t, s) => t + s.attributes.brightness, 0) / lit.length / 2.55) : 0;
+    const ids = ls.map(s => s.entity_id).join(","), key = label.replace(/\W+/g, "-").toLowerCase();
+    const tap = room ? `data-area="${esc(ids)}" data-room="${esc(room)}" aria-checked="${on}"` : `data-toggle="${esc(ids)}" aria-pressed="${on}"`;
+    return `<div class="qbtn qtile ${on ? "is-on" : ""}"><button class="qtap" ${tap} aria-label="${esc(label)}">${icon("bulb")}<b>${esc(label)}</b><span>${on ? (v ? v + "%" : "On") : "Off"}</span></button><div class="bri"><input type="range" id="bri-quick-${esc(key)}" min="1" max="100" value="${v || 50}" style="--val:${v || 50}%" data-bri="${esc(ids)}" aria-label="${esc(label)} brightness" ${on ? "" : "disabled"}></div></div>`;
+  }
   function quickButton(key) {
     const [kind, a, b] = key.split(":");
     if (kind === "toggle") {
       const s = st(a); if (!s || !ok(s)) return "";
       const on = s.state === "on", isParty = a === "switch.finca_party_mode";
       const label = isParty ? "Party" : /romantic/.test(a) ? "Romantic" : nm(s);
+      if (a.startsWith("light.") && dimmable(s)) return lightTile([s], "", label);
       return `<button class="qbtn ${on ? "is-on" : ""}" data-toggle="${esc(a)}" aria-pressed="${on}">${icon(isParty ? "party" : /romantic/i.test(a) ? "heart" : /fire/i.test(label) ? "fire" : /pump/i.test(label) ? "pump" : /jacuzzi/i.test(label) ? "jacuzzi" : a.startsWith("light.") ? "bulb" : "power")}<b>${esc(label)}</b><span>${on ? "On" : "Off"}</span></button>`;
     }
     if (kind === "area") {
       const ls = roomLights(a).filter(ok); if (!ls.length) return "";
       const on = ls.some(s => s.state === "on");
-      if (CEIL && a === CEIL.name) {
-        // 11 Dec (owner): Home tile for the 6 ceiling spotlights as a block, with its own dimmer.
-        const lit = ls.filter(s => s.state === "on" && s.attributes.brightness);
-        const v = lit.length ? Math.round(lit.reduce((t, s) => t + s.attributes.brightness, 0) / lit.length / 2.55) : 0;
-        const ids = ls.map(s => s.entity_id).join(",");
-        return `<div class="qbtn qtile ${on ? "is-on" : ""}"><button class="qtap" data-area="${esc(ids)}" data-room="${esc(a)}" aria-checked="${on}" aria-label="Living room ceiling lights">${icon("bulb")}<b>Living room ceiling</b><span>${on ? (v ? v + "%" : "On") : "Off"}</span></button><div class="bri"><input type="range" id="bri-quick-ceiling" min="1" max="100" value="${v || 50}" style="--val:${v || 50}%" data-bri="${esc(ids)}" aria-label="Living room ceiling brightness" ${on ? "" : "disabled"}></div></div>`;
-      }
-      return `<button class="qbtn ${on ? "is-on" : ""}" data-area="${esc(ls.map(s => s.entity_id).join(","))}" data-room="${esc(a)}" aria-checked="${on}">${icon("bulb")}<b>${esc(CEIL && a === CEIL.name ? "Ceiling" : a)} lights</b><span>${on ? "On" : "Off"}</span></button>`;
+      // 11-12 Dec (owner): every light tile on Home has its own dimmer under the name
+      return lightTile(ls, a, CEIL && a === CEIL.name ? "Living room ceiling" : a + " lights");
     }
     if (kind === "ac") {
       const u = (C.alexaAC || []).find(x => x.id === a); if (!u) return "";
@@ -1399,7 +1409,7 @@
   // through" (kept until changed). The tablet's voice assistant can't send its voice elsewhere, so this app (always open on
   // the tablet) silences the tablet just while Jarvis answers, reads his reply from Home Assistant and speaks it on the
   // chosen Sonos. Phones and iPads are unaffected. If anything fails, the tablet's own voice is restored.
-  const IS_WALL_TABLET = /Android/i.test(navigator.userAgent) && !/Mobile/i.test(navigator.userAgent);
+  const IS_WALL_TABLET = WALL_TABLET;
   // 24 Nov (owner): the wall tablet's permanent reply speaker is the living room set (the Era 300 under it is its rear-left
   // speaker, which Sonos only plays as part of the set). Phones and iPads reply on themselves unless changed.
   // 24 Nov (owner): not the TV speakers (he could talk over a programme). The tablet uses whatever is picked (Bar for now);
@@ -2608,7 +2618,7 @@
     const onReady = () => {   // Home Assistant is ready: send what was said already, then a soft "listening" blip
       readyMs = Math.round(performance.now() - tapAt);
       preroll.forEach(sendPcm); preroll = []; prerollLen = 0;
-      store.conn.sendMessagePromise({ type: "fire_event", event_type: "finca_voice_timing", event_data: { ms: readyMs, device: /Android/i.test(navigator.userAgent) && !/Mobile/i.test(navigator.userAgent) ? "wall tablet" : /iPhone/i.test(navigator.userAgent) ? "iPhone" : /iPad|Macintosh/i.test(navigator.userAgent) ? "iPad" : "phone", build: String(window.FINCA_VERSION || "") } }).catch(() => {});
+      store.conn.sendMessagePromise({ type: "fire_event", event_type: "finca_voice_timing", event_data: { ms: readyMs, device: WALL_TABLET ? "wall tablet" : /iPhone/i.test(navigator.userAgent) ? "iPhone" : /iPad|Macintosh/i.test(navigator.userAgent) ? "iPad" : "phone", build: String(window.FINCA_VERSION || "") } }).catch(() => {});
     };
     src.connect(proc); proc.connect(ctx.destination);
     voiceBlip(true);   // recording from here: talk straight away, nothing is lost while Home Assistant gets ready
@@ -3101,7 +3111,7 @@
       const d = (ev && ev.data) || {}, page = d.page;
       if (!page || !VIEWS[page]) return;
       const asked = Date.now() - (J.askedAt || 0) < 30000;
-      const wall = /Android/i.test(navigator.userAgent) && !/Mobile/i.test(navigator.userAgent) && !!d.device_id;
+      const wall = WALL_TABLET && !!d.device_id;
       const go = asked || wall;
       // tell Home Assistant what happened (shown in the logbook as "Finca app"), so a missed page switch can be traced
       if (asked || wall) conn.sendMessagePromise({ type: "fire_event", event_type: "finca_show_page_ack",
@@ -3115,7 +3125,7 @@
     H.subscribeEntities(conn, ents2 => { store.states = ents2; scheduleRender(); try { tabletRelay(); } catch { /* never block updates */ }
       if (!booted) { booted = true; if (location.hash !== "#talk" && !hud.on) setTimeout(jarvisBoot, 400);
         // 6 Dec: the wall tablet reports which version it is running (shown in the logbook), so an old copy can be spotted
-        try { if (/Android/i.test(navigator.userAgent) && !/Mobile/i.test(navigator.userAgent)) conn.sendMessagePromise({ type: "fire_event", event_type: "finca_app_hello", event_data: { wall: true, build: String(window.FINCA_VERSION || "") } }).catch(() => {}); } catch { /* fine */ } } });
+        try { if (WALL_TABLET) conn.sendMessagePromise({ type: "fire_event", event_type: "finca_app_hello", event_data: { wall: true, build: String(window.FINCA_VERSION || "") } }).catch(() => {}); } catch { /* fine */ } } });
   }
 
   // "System at work" background layer (15 Nov): drawn once, animated by CSS only (cheap for the phone).
@@ -3137,7 +3147,7 @@
     document.body.prepend(el);
   })();
   // Wall tablet: a tap anywhere tells Home Assistant someone is using it, so the screen stays bright (max once per 20 s).
-  const isWallTablet = /Android/i.test(navigator.userAgent) && !/Mobile/i.test(navigator.userAgent);
+  const isWallTablet = WALL_TABLET;
   let lastTouchPing = 0;
   if (isWallTablet) document.addEventListener("pointerdown", () => {
     if (Date.now() - lastTouchPing < 20000 || !store.conn || store.mode === "demo") return;

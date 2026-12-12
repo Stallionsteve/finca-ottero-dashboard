@@ -520,13 +520,13 @@ input.temp-range::-moz-range-track { background: linear-gradient(90deg, #ffb46b,
 .qbtn.is-on { background: linear-gradient(135deg, rgba(255, 107, 107, 0.22), rgba(255, 159, 67, 0.22)); border-color: var(--sunset); }
 .qbtn.is-on span { color: var(--sand); font-weight: 600; }
 .qbtn:active { transform: scale(0.98); }
-.quick .qbtn:nth-child(n+3) { display: none; }
+/* 12 Dec (owner): phones show every tile too, two per row */
 .qtile { cursor: default; align-content: space-between; }
 .qtile .qtap { display: grid; justify-items: start; gap: 6px; text-align: left; width: 100%; padding: 0; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
 .qtile .bri { width: 100%; margin: 0; }
 .qtile .bri input { width: 100%; }
 .qtile:active { transform: none; }
-@media (min-width: 700px) { .quick { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } .quick .qbtn:nth-child(n+3) { display: grid; } .qbtn { min-height: 140px; } .qbtn b { font-size: 20px; } }
+@media (min-width: 700px) { .quick { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); } .qbtn { min-height: 140px; } .qbtn b { font-size: 20px; } }
 
 /* Security: recent activity as a horizontal strip */
 .act-strip { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 10px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
@@ -1234,3 +1234,9 @@ button.bulb { -webkit-touch-callout: none; user-select: none; }
 .sensors-fold .section small::after { content: "›"; margin-left: 8px; display: inline-block; font-size: 14px; transition: transform .2s; }
 .sensors-fold[open] .section small::after { transform: rotate(90deg); }
 .sensors-fold .section small { font-size: 11px; letter-spacing: .08em; color: var(--muted); margin-left: 6px; }
+
+/* 12 Dec (owner): Home light tiles (name + dimmer) keep the slider on its own full-width row on every screen */
+.quick .qtile { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+.quick .qtile .qtap { grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 2px; align-items: center; }
+.quick .qtile .qtap svg { grid-row: span 2; }
+.quick .qtile .bri { padding-top: 4px; }
