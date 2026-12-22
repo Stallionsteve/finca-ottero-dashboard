@@ -3129,10 +3129,12 @@
     // 23 Nov (owner chose sample 6): Jarvis speaks with the "Jarvis butler voice" (refined British butler style), voice "ballad".
     // One-off and idempotent: only pipelines still on the old OpenAI voice are moved; needs an admin login (else silently skipped).
     try {
-      for (const pl of (store.pipelines || []).filter(x => x.tts_engine === "tts.openai_tts" && st("tts.jarvis_butler_voice"))) {
+      // 22 Dec (owner chose voice 1, "Alan"): every pipeline still on an OpenAI voice moves to Piper (free, local; the OpenAI
+      // voice ends 6 Jan 2027). Same one-off, idempotent update as before; skipped if Piper isn't there.
+      for (const pl of (store.pipelines || []).filter(x => ["tts.openai_tts", "tts.jarvis_butler_voice"].includes(x.tts_engine) && st("tts.piper"))) {
         const { id, ...rest } = pl;
-        const upd = await conn.sendMessagePromise({ type: "assist_pipeline/pipeline/update", pipeline_id: id, ...rest, tts_engine: "tts.jarvis_butler_voice", tts_voice: "ballad" });
-        Object.assign(pl, upd || { tts_engine: "tts.jarvis_butler_voice", tts_voice: "ballad" });
+        const upd = await conn.sendMessagePromise({ type: "assist_pipeline/pipeline/update", pipeline_id: id, ...rest, tts_engine: "tts.piper", tts_language: "en_GB", tts_voice: "en_GB-alan-medium" });
+        Object.assign(pl, upd || { tts_engine: "tts.piper", tts_language: "en_GB", tts_voice: "en_GB-alan-medium" });
         conn.sendMessagePromise({ type: "fire_event", event_type: "finca_voice_switched", event_data: { pipeline: pl.name } }).catch(() => {});
       }
     } catch { /* not an admin, or Home Assistant refused: the old voice keeps working */ }
