@@ -33,8 +33,9 @@ window.FINCA_CONFIG = {
   ceiling: {
     name: "Living room ceiling", room: "Living Room", theme: "living_room_ceiling",
     lights: [
-      ["light.living_room_living_room_8", "Front left"], ["light.living_room_living_room_10", "Front middle"], ["light.living_room_living_room_7", "Front right"],
-      ["light.living_room_living_room_1", "Back left"], ["light.living_room_living_room_9", "Back middle"], ["light.living_room_living_room_6", "Back right"]
+      // 22 Dec: positions re-checked by Steve with colours after front left and back right were re-paired
+      ["light.living_room_living_room_front_left", "Front left"], ["light.living_room_living_room_6", "Front middle"], ["light.living_room_living_room_7", "Front right"],
+      ["light.living_room_living_room_1", "Back left"], ["light.living_room_living_room_9", "Back middle"], ["light.living_room_living_room_back_right", "Back right"]
     ]
   },
 
