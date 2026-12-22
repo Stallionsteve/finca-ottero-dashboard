@@ -23,7 +23,8 @@ window.FINCA_CONFIG = {
   },
 
   // eWeLink switches that are really lights, shown on the Lighting page.
-  lightingSwitches: [/bathroom light/i, /bedroom light/i, /^fire\b/i, /fireplace/i],
+  // 22 Dec (owner): the Tapo disco spinner plug in the games room
+  lightingSwitches: [/bathroom light/i, /bedroom light/i, /^fire\b/i, /fireplace/i, /disco spinner/i],
 
   // 11 Dec (owner): the six Govee ceiling spotlights in the living room get their own card, switch and Home button,
   // separate from the Hue TV lights. Listed by position, facing the TV: front row (TV side) left to right, then back row.
