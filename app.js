@@ -367,7 +367,8 @@
   }
   function roomLights(room) {
     if (CEIL && room === CEIL.name) return realLights().filter(s => ceilPos(s.entity_id) >= 0).sort((x, y) => ceilPos(x.entity_id) - ceilPos(y.entity_id));
-    return realLights().filter(s => (areaOf(s.entity_id) || "") === room && !independentLight(s) && ceilPos(s.entity_id) < 0); }
+    // 23 Dec (owner): the Living Room tile also works the desk light (its own tile is gone, so the tiles are an even 4)
+    return realLights().filter(s => (areaOf(s.entity_id) || "") === room && (!independentLight(s) || (room === "Living Room" && s.entity_id === "light.color_light_1")) && ceilPos(s.entity_id) < 0); }
   function lightTile(ls, room, label) {
     const on = ls.some(s => s.state === "on");
     const lit = ls.filter(s => s.state === "on" && s.attributes.brightness);
@@ -401,7 +402,7 @@
   function quickCard() {
     // 2 Dec (owner): always these four, the lights used most from where the wall tablet is (no "most used" reshuffling)
     // 11 Dec (owner): plus the living room ceiling spotlights.
-    const keys = ["area:Kitchen", "toggle:light.color_light_1", "area:Games Room", "area:Living Room", ...(CEIL ? ["area:" + CEIL.name] : [])];
+    const keys = ["area:Kitchen", "area:Games Room", "area:Living Room", ...(CEIL ? ["area:" + CEIL.name] : [])];
     const btns = keys.map(quickButton).filter(Boolean);
     return btns.length ? `<div class="quick" aria-label="Main lights">${btns.join("")}</div>` : "";
   }
