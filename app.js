@@ -705,7 +705,7 @@
         ${switchTile("poolLights", "poollight", "turq", "#pool")}
         ${switchTile("fire", "fire", "sunset", "#lighting")}
         ${(() => { const p = st("switch.finca_party_mode"); const on = p && p.state === "on";
-          return p || store.mode === "demo" ? tile({ id: "party", title: "Party", ic: "party", tint: "coral", href: "#media", on, state: on ? "<strong>Party on</strong> · lights & music" : "Disco lights and music", ctl: p ? sw(p.entity_id, on, "Party mode", "coral") : "" })
+          return p || store.mode === "demo" ? tile({ id: "party", title: "Party", ic: "party", tint: "coral", href: "#media", on, state: on ? (half() ? "<strong>Games room party</strong> · games room & terrace" : "<strong>Party on</strong> · lights & music") : "Disco lights and music", ctl: p ? sw(p.entity_id, on, "Party mode", "coral") : "" })
             : tile({ id: "jarvis", title: "Jarvis", ic: "mic", tint: "turq", href: "#jarvis", state: "Ask about the house" }); })()}
         ${(() => { const r = st("switch.finca_romantic_mode"); if (!r && store.mode !== "demo") return ""; const on = r && r.state === "on";
           return tile({ id: "romance", title: "Romantic", ic: "heart", tint: "coral", href: "#media", on, state: on ? "<strong>Mood set</strong> · soft lights & Marvin Gaye" : "Soft lights and Marvin Gaye", ctl: r ? sw(r.entity_id, on, "Romantic mode", "coral") : "" }); })()}
@@ -939,13 +939,14 @@
       <div class="mode-row" role="group" aria-label="Quick modes">
         <button class="mode-btn" data-action="all-off" ${lightsOn ? "" : "disabled"}>${icon("moon")}<span>All off</span></button>
         <button class="mode-btn" data-action="night" ${lightsOn ? "" : "disabled"}>${icon("moon")}<span>Night</span></button>
-        ${mode("switch.finca_party_lights", "party", "Party lights", "Stop party lights")}
+        ${(st("switch.finca_party_scope_half") || {}).state === "on" ? "" : mode("switch.finca_party_lights", "party", "Party lights", "Stop party lights")}
+        ${(st("switch.finca_party_lights") || {}).state === "on" && !(st("switch.finca_party_scope_half") || {}).state === "on" ? "" : mode("switch.finca_party_lights_half", "party", "Party lights half", "Stop games room lights")}
         ${mode("switch.finca_romantic_mode", "heart", "Romantic", "End romantic")}
         ${mode("switch.finca_movie_mode", "film", "Movie", "End movie")}
       </div>
       ${lit.length ? `<div class="lit-strip" aria-label="Rooms lit now"><span class="lit-label">Lit now</span>${lit.map(b => { const c = roomColours(b)[0];
         return `<button class="lit-chip" data-jump="${cardId(b)}" data-hold="off:${esc(idsOf(b))}" title="Tap to go there · press and hold to switch off"><i style="background:${c ? rgbCss(c) : "var(--sunset)"}"></i>${esc(b.name)}</button>`; }).join("")}</div>` : ""}
-      ${(st("switch.finca_party_lights") || {}).state === "on" ? `<p class="note">${icon("music")}<span>Party lights are on. Pick your own music on the <a href="#media">Music</a> page.</span></p>` : ""}
+      ${(st("switch.finca_party_lights") || {}).state === "on" ? `<p class="note">${icon("music")}<span>${(st("switch.finca_party_scope_half") || {}).state === "on" ? "Games room party lights are on (games room and terrace only)." : "Party lights are on."} Pick your own music on the <a href="#media">Music</a> page.</span></p>` : ""}
       ${!areas.length ? '<p class="empty">No lights found in Home Assistant yet. Add the Philips Hue integration in Settings → Devices &amp; services.</p>' : ""}
       ${indoor.length ? `<h2 class="section">Indoor</h2><div class="grid g-2">${indoor.map(areaCard).join("")}</div>` : ""}
       ${extra.length ? `<h2 class="section">Bedroom lights</h2><div class="card">
@@ -1509,6 +1510,7 @@
         <span class="lib-name">${esc(x.name.trim())}</span><small class="lib-kind">${x.kind}</small></button>`).join("")}</div>`;
   }
   // 26 Nov (owner): one-tap moods; they play on the speakers chosen below, starting at 25% like everything else.
+  const half = () => (st("switch.finca_party_scope_half") || {}).state === "on";   // 23 Dec: a games-room-only party is running
   const MOODS = [["sun", "Morning", "fav:Talk Radio Europe"], ["music", "Dinner", "q:dinner jazz"], ["music", "Chill", "q:chill vibes"],
                  ["party", "Party", "party"], ["music", "Christmas", "q:christmas hits"]];
   function moodRow() {
@@ -1729,10 +1731,16 @@
     return `<section class="view">
       <div class="page-head"><div><h1>Music</h1><p>Sonos and speakers</p></div></div>
       <div class="head-btns">
-        ${(() => { const p = st("switch.finca_party_mode"); if (!p) return ""; const on = p.state === "on";
+        ${(() => { const p = st("switch.finca_party_mode"); if (!p) return ""; const on = p.state === "on"; if (half()) return "";
           return `<button class="btn ${on ? "" : "btn-primary"}" data-toggle="${p.entity_id}">${icon("party")}${on ? "End the party" : "Party mode"}</button>`; })()}
-        ${(() => { const pl = st("switch.finca_party_lights"); if (!pl) return ""; const on = pl.state === "on";   // 26 Nov (owner): here too
+        ${(() => { const p = st("switch.finca_party_half"); if (!p) return ""; const on = half() && (st("switch.finca_party_mode") || {}).state === "on";   // 23 Dec (owner): games room + terrace only
+          if (!on && ((st("switch.finca_party_mode") || {}).state === "on" || (st("switch.finca_party_lights") || {}).state === "on")) return "";
+          return `<button class="btn ${on ? "" : "btn-primary"}" data-toggle="${p.entity_id}">${icon("party")}${on ? "End games room party" : "Party half"}</button>`; })()}
+        ${(() => { const pl = st("switch.finca_party_lights"); if (!pl) return ""; const on = pl.state === "on"; if (half()) return "";   // 26 Nov (owner): here too
           return `<button class="btn ${on ? "" : "btn-primary"}" data-toggle="${pl.entity_id}">${icon("party")}${on ? "Stop party lights" : "Party lights"}</button>`; })()}
+        ${(() => { const pl = st("switch.finca_party_lights_half"); if (!pl) return ""; const on = half() && (st("switch.finca_party_lights") || {}).state === "on";
+          if (!on && ((st("switch.finca_party_mode") || {}).state === "on" || (st("switch.finca_party_lights") || {}).state === "on")) return "";
+          return `<button class="btn ${on ? "" : "btn-primary"}" data-toggle="${pl.entity_id}">${icon("party")}${on ? "Stop games room lights" : "Party lights half"}</button>`; })()}
         ${(() => { const r = st("switch.finca_romantic_mode"); if (!r) return ""; const on = r.state === "on";
           return `<button class="btn ${on ? "" : "btn-primary"}" data-toggle="${r.entity_id}">${icon("heart")}${on ? "End romantic mode" : "Romantic mode"}</button>`; })()}
         ${(() => { const mv = st("switch.finca_movie_mode"); if (!mv) return ""; const on = mv.state === "on";
@@ -1976,6 +1984,8 @@
     "switch.finca_romantic_mode": { name: "Romantic mode", run: ["script.finca_romantic_start", "script.finca_romantic_stop", "automation.finca_romance_switch_and_voice"] },
     "switch.finca_movie_mode": { name: "Movie mode", run: ["automation.finca_movie_mode"] },
     "switch.finca_party_lights": { name: "Party lights", run: ["automation.finca_party_lights_switch_and_voice"] },
+    "switch.finca_party_half": { name: "Party half", run: ["automation.finca_party_half_switches_and_voice", "script.finca_party_start", "script.finca_party_stop"] },
+    "switch.finca_party_lights_half": { name: "Party lights half", run: ["automation.finca_party_half_switches_and_voice", "automation.finca_party_lights_switch_and_voice"] },
     "switch.finca_holiday_mode": { name: "Holiday mode", run: ["automation.finca_holiday_mode"] }
   };
   const modeBusy = {};
